@@ -31,6 +31,7 @@
 - **Saturação** em placas NVIDIA (vibração digital) e AMD.
 - **Predefinições**: Vívido, Visibilidade, Cinema, Noite e Competitivo.
 - **Notificação discreta** quando um perfil é ativado.
+- **Hz do monitor**: vê e muda a taxa de atualização sem ir às definições do sistema, com confirmação automática (se o ecrã falhar, volta sozinho aos Hz anteriores em 15 s).
 - **Arranque com o sistema**, pausa rápida e instância única.
 
 ## Transferir

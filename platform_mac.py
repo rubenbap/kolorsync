@@ -175,6 +175,91 @@ def reset_gamma():
     _cg.CGDisplayRestoreColorSyncSettings()
 
 
+_cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+_cf.CFArrayGetCount.restype = ctypes.c_long
+_cf.CFArrayGetCount.argtypes = [ctypes.c_void_p]
+_cf.CFArrayGetValueAtIndex.restype = ctypes.c_void_p
+_cf.CFArrayGetValueAtIndex.argtypes = [ctypes.c_void_p, ctypes.c_long]
+_cf.CFRelease.argtypes = [ctypes.c_void_p]
+for _fn, _res in (("CGDisplayCopyDisplayMode", ctypes.c_void_p), ("CGDisplayModeGetRefreshRate", ctypes.c_double),
+                  ("CGDisplayModeGetWidth", ctypes.c_size_t), ("CGDisplayModeGetHeight", ctypes.c_size_t),
+                  ("CGDisplayModeGetPixelWidth", ctypes.c_size_t), ("CGDisplayCopyAllDisplayModes", ctypes.c_void_p),
+                  ("CGDisplayModeRelease", None), ("CGMainDisplayID", ctypes.c_uint32),
+                  ("CGBeginDisplayConfiguration", ctypes.c_int32), ("CGConfigureDisplayWithDisplayMode", ctypes.c_int32),
+                  ("CGCompleteDisplayConfiguration", ctypes.c_int32), ("CGCancelDisplayConfiguration", ctypes.c_int32)):
+    getattr(_cg, _fn).restype = _res
+_cg.CGDisplayCopyDisplayMode.argtypes = [ctypes.c_uint32]
+_cg.CGDisplayCopyAllDisplayModes.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+for _fn in ("CGDisplayModeGetRefreshRate", "CGDisplayModeGetWidth", "CGDisplayModeGetHeight",
+            "CGDisplayModeGetPixelWidth", "CGDisplayModeRelease"):
+    getattr(_cg, _fn).argtypes = [ctypes.c_void_p]
+_cg.CGBeginDisplayConfiguration.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+_cg.CGConfigureDisplayWithDisplayMode.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p]
+_cg.CGCompleteDisplayConfiguration.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+_cg.CGCancelDisplayConfiguration.argtypes = [ctypes.c_void_p]
+
+
+def _shape(mode):
+    return (_cg.CGDisplayModeGetWidth(mode), _cg.CGDisplayModeGetHeight(mode), _cg.CGDisplayModeGetPixelWidth(mode))
+
+
+def _modes_same_shape(display):
+    cur = _cg.CGDisplayCopyDisplayMode(display)
+    if not cur:
+        return None, {}
+    shape = _shape(cur)
+    hz = int(round(_cg.CGDisplayModeGetRefreshRate(cur)))
+    _cg.CGDisplayModeRelease(cur)
+    found = {}
+    arr = _cg.CGDisplayCopyAllDisplayModes(display, None)
+    if arr:
+        for i in range(_cf.CFArrayGetCount(arr)):
+            mode = _cf.CFArrayGetValueAtIndex(arr, i)
+            rate = int(round(_cg.CGDisplayModeGetRefreshRate(mode)))
+            if rate > 1 and _shape(mode) == shape:
+                found.setdefault(rate, i)
+        found = {rate: (arr, idx) for rate, idx in found.items()}
+    return (hz, shape, arr), found
+
+
+def list_monitors():
+    out = []
+    main = _cg.CGMainDisplayID()
+    for d in _displays():
+        info, found = _modes_same_shape(d)
+        if not info:
+            continue
+        hz, shape, arr = info
+        primary = d == main
+        out.append({"id": d, "label": f"Monitor {len(out) + 1}{' (principal)' if primary else ''} · {shape[0]}×{shape[1]}",
+                    "hz": hz, "rates": sorted(found), "primary": primary})
+        if arr:
+            _cf.CFRelease(arr)
+    out.sort(key=lambda m: not m["primary"])
+    return out
+
+
+def set_refresh_rate(monitor_id, hz):
+    info, found = _modes_same_shape(monitor_id)
+    if not info:
+        return False
+    arr = info[2]
+    try:
+        if int(hz) not in found:
+            return False
+        mode = _cf.CFArrayGetValueAtIndex(arr, found[int(hz)][1])
+        cfg = ctypes.c_void_p()
+        if _cg.CGBeginDisplayConfiguration(ctypes.byref(cfg)) != 0:
+            return False
+        if _cg.CGConfigureDisplayWithDisplayMode(cfg, monitor_id, mode, None) != 0:
+            _cg.CGCancelDisplayConfiguration(cfg)
+            return False
+        return _cg.CGCompleteDisplayConfiguration(cfg, 2) == 0
+    finally:
+        if arr:
+            _cf.CFRelease(arr)
+
+
 def gamma_range_unlocked():
     return True
 

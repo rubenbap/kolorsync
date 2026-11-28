@@ -1,5 +1,9 @@
 # Alterações
 
+## [1.1.0] — 2026-11-28
+### Adicionado
+- Cartão Monitor: ver e alterar a taxa de atualização (Hz) de cada monitor, com confirmação e reversão automática.
+
 ## [1.0.0] — 2026-11-28
 ### Adicionado
 - Perfis de cor por jogo: gama, brilho, contraste, vermelho/verde/azul e saturação.

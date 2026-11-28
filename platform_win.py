@@ -240,6 +240,79 @@ def reset_gamma():
         _set_ramp(name, _original_ramps.get(name, linear))
 
 
+class DEVMODEW(ctypes.Structure):
+    _fields_ = [("dmDeviceName", wintypes.WCHAR * 32), ("dmSpecVersion", wintypes.WORD),
+                ("dmDriverVersion", wintypes.WORD), ("dmSize", wintypes.WORD), ("dmDriverExtra", wintypes.WORD),
+                ("dmFields", wintypes.DWORD), ("dmPositionX", ctypes.c_int32), ("dmPositionY", ctypes.c_int32),
+                ("dmDisplayOrientation", wintypes.DWORD), ("dmDisplayFixedOutput", wintypes.DWORD),
+                ("dmColor", ctypes.c_short), ("dmDuplex", ctypes.c_short), ("dmYResolution", ctypes.c_short),
+                ("dmTTOption", ctypes.c_short), ("dmCollate", ctypes.c_short), ("dmFormName", wintypes.WCHAR * 32),
+                ("dmLogPixels", wintypes.WORD), ("dmBitsPerPel", wintypes.DWORD), ("dmPelsWidth", wintypes.DWORD),
+                ("dmPelsHeight", wintypes.DWORD), ("dmDisplayFlags", wintypes.DWORD),
+                ("dmDisplayFrequency", wintypes.DWORD), ("dmICMMethod", wintypes.DWORD),
+                ("dmICMIntent", wintypes.DWORD), ("dmMediaType", wintypes.DWORD), ("dmDitherType", wintypes.DWORD),
+                ("dmReserved1", wintypes.DWORD), ("dmReserved2", wintypes.DWORD),
+                ("dmPanningWidth", wintypes.DWORD), ("dmPanningHeight", wintypes.DWORD)]
+
+
+ENUM_CURRENT_SETTINGS = -1
+DM_DISPLAYFREQUENCY = 0x00400000
+CDS_UPDATEREGISTRY, CDS_TEST = 0x01, 0x02
+user32.EnumDisplaySettingsW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(DEVMODEW)]
+user32.ChangeDisplaySettingsExW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(DEVMODEW), wintypes.HWND,
+                                            wintypes.DWORD, ctypes.c_void_p]
+user32.ChangeDisplaySettingsExW.restype = ctypes.c_long
+
+
+def _devmode(name, index):
+    dm = DEVMODEW()
+    dm.dmSize = ctypes.sizeof(DEVMODEW)
+    if user32.EnumDisplaySettingsW(name, index & 0xFFFFFFFF, ctypes.byref(dm)):
+        return dm
+    return None
+
+
+def list_monitors():
+    out, i = [], 0
+    while True:
+        dd = DISPLAY_DEVICEW()
+        dd.cb = ctypes.sizeof(dd)
+        if not user32.EnumDisplayDevicesW(None, i, ctypes.byref(dd), 0):
+            break
+        i += 1
+        if not dd.StateFlags & 0x1:
+            continue
+        cur = _devmode(dd.DeviceName, ENUM_CURRENT_SETTINGS)
+        if not cur:
+            continue
+        rates, k = set(), 0
+        while True:
+            dm = _devmode(dd.DeviceName, k)
+            if not dm:
+                break
+            k += 1
+            if (dm.dmPelsWidth, dm.dmPelsHeight, dm.dmBitsPerPel) == (cur.dmPelsWidth, cur.dmPelsHeight,
+                                                                     cur.dmBitsPerPel) and dm.dmDisplayFrequency > 1:
+                rates.add(int(dm.dmDisplayFrequency))
+        primary = bool(dd.StateFlags & 0x4)
+        label = f"Monitor {len(out) + 1}{' (principal)' if primary else ''} · {cur.dmPelsWidth}×{cur.dmPelsHeight}"
+        out.append({"id": dd.DeviceName, "label": label, "hz": int(cur.dmDisplayFrequency),
+                    "rates": sorted(rates), "primary": primary})
+    out.sort(key=lambda m: not m["primary"])
+    return out
+
+
+def set_refresh_rate(monitor_id, hz):
+    dm = _devmode(monitor_id, ENUM_CURRENT_SETTINGS)
+    if not dm:
+        return False
+    dm.dmDisplayFrequency = int(hz)
+    dm.dmFields = DM_DISPLAYFREQUENCY
+    if user32.ChangeDisplaySettingsExW(monitor_id, ctypes.byref(dm), None, CDS_TEST, None) != 0:
+        return False
+    return user32.ChangeDisplaySettingsExW(monitor_id, ctypes.byref(dm), None, CDS_UPDATEREGISTRY, None) == 0
+
+
 class NV_DVC_INFO(ctypes.Structure):
     _fields_ = [("version", ctypes.c_uint32), ("currentLevel", ctypes.c_int32),
                 ("minLevel", ctypes.c_int32), ("maxLevel", ctypes.c_int32)]

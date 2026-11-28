@@ -249,8 +249,10 @@ class App(ctk.CTk):
         self.list_frame = ctk.CTkScrollableFrame(sb, fg_color="transparent", corner_radius=0)
         self.list_frame.grid(row=3, column=0, sticky="nsew", padx=10)
 
+        self._build_monitor_card(sb)
+
         bottom = ctk.CTkFrame(sb, fg_color=C["card"], corner_radius=14)
-        bottom.grid(row=4, column=0, sticky="ew", padx=16, pady=16)
+        bottom.grid(row=5, column=0, sticky="ew", padx=16, pady=(8, 16))
         self.paused = tk.BooleanVar(value=self.cfg["paused"])
         self.autostart = tk.BooleanVar(value=autostart_get())
         self.notify = tk.BooleanVar(value=self.cfg["notify"])
@@ -260,6 +262,134 @@ class App(ctk.CTk):
             ctk.CTkSwitch(bottom, text=text, variable=var, command=cmd, font=(FONT, 13),
                           progress_color=C["accent"], text_color=C["text"]
                           ).pack(anchor="w", padx=16, pady=8)
+
+    def _build_monitor_card(self, sb):
+        card = ctk.CTkFrame(sb, fg_color=C["card"], corner_radius=14)
+        card.grid(row=4, column=0, sticky="ew", padx=16, pady=(8, 0))
+        top = ctk.CTkFrame(card, fg_color="transparent")
+        top.pack(fill="x", padx=16, pady=(12, 4))
+        ctk.CTkLabel(top, text="Monitor", font=(FONT, 13, "bold"), text_color=C["text"]).pack(side="left")
+        self.hz_lbl = ctk.CTkLabel(top, text="— Hz", font=(FONT, 18, "bold"), text_color=C["accent"])
+        self.hz_lbl.pack(side="right")
+        self.mon_var = tk.StringVar()
+        self.mon_menu = ctk.CTkOptionMenu(card, variable=self.mon_var, values=["—"], height=30, corner_radius=8,
+                                          fg_color=C["card2"], button_color=C["line"], button_hover_color=C["accent"],
+                                          font=(FONT, 12), dropdown_font=(FONT, 12),
+                                          command=lambda _v: self._refresh_monitor(rebuild=True))
+        self.rate_var = tk.StringVar()
+        self.rate_menu = ctk.CTkOptionMenu(card, variable=self.rate_var, values=["—"], height=32, corner_radius=8,
+                                           fg_color=C["accent"], button_color=C["accent_h"],
+                                           button_hover_color=C["accent_h"], font=(FONT, 13, "bold"),
+                                           dropdown_font=(FONT, 13), command=self.on_rate_chosen)
+        self.rate_menu.pack(fill="x", padx=16, pady=(4, 14))
+        self.monitors = []
+        self._refresh_monitor(rebuild=True)
+        self.after(5000, self._monitor_loop)
+
+    def _current_monitor(self):
+        for m in self.monitors:
+            if m["label"] == self.mon_var.get():
+                return m
+        return self.monitors[0] if self.monitors else None
+
+    def _refresh_monitor(self, rebuild=False):
+        try:
+            mons = list_monitors()
+        except Exception:
+            mons = []
+        changed = [m["label"] for m in mons] != [m["label"] for m in self.monitors]
+        self.monitors = mons
+        if not mons:
+            self.hz_lbl.configure(text="— Hz")
+            self.rate_menu.configure(values=["Indisponível"], state="disabled")
+            self.rate_var.set("Indisponível")
+            return
+        if rebuild or changed:
+            labels = [m["label"] for m in mons]
+            self.mon_menu.configure(values=labels)
+            if self.mon_var.get() not in labels:
+                self.mon_var.set(labels[0])
+            if len(mons) > 1:
+                self.mon_menu.pack(fill="x", padx=16, pady=(4, 0), before=self.rate_menu)
+            else:
+                self.mon_menu.pack_forget()
+        m = self._current_monitor()
+        self.hz_lbl.configure(text=f"{m['hz']} Hz")
+        rates = m["rates"] or [m["hz"]]
+        self.rate_menu.configure(values=[f"{r} Hz" for r in rates],
+                                 state="normal" if len(rates) > 1 else "disabled")
+        self.rate_var.set(f"{m['hz']} Hz")
+
+    def _monitor_loop(self):
+        if not getattr(self, "_confirming_hz", False):
+            self._refresh_monitor()
+        self.after(5000, self._monitor_loop)
+
+    def on_rate_chosen(self, value):
+        m = self._current_monitor()
+        if not m:
+            return
+        new_hz, old_hz = int(value.split()[0]), m["hz"]
+        if new_hz == old_hz:
+            return
+        try:
+            ok = set_refresh_rate(m["id"], new_hz)
+        except Exception:
+            ok = False
+        if not ok:
+            messagebox.showerror(APP_NAME, f"O monitor não aceitou {new_hz} Hz.")
+            self._refresh_monitor()
+            return
+        self._confirm_hz(m, old_hz, new_hz)
+
+    def _confirm_hz(self, monitor, old_hz, new_hz):
+        self._confirming_hz = True
+        dlg = ctk.CTkToplevel(self, fg_color=C["bg"])
+        dlg.title("Manter estes Hz?")
+        dlg.geometry("380x190")
+        dlg.resizable(False, False)
+        dlg.transient(self)
+        dlg.after(100, dlg.grab_set)
+        ctk.CTkLabel(dlg, text=f"Monitor a {new_hz} Hz", font=(FONT, 18, "bold"), text_color=C["text"]
+                     ).pack(pady=(22, 4))
+        info = ctk.CTkLabel(dlg, text="", font=(FONT, 12), text_color=C["muted"])
+        info.pack()
+        row = ctk.CTkFrame(dlg, fg_color="transparent")
+        row.pack(pady=18)
+        state = {"left": 15, "done": False}
+
+        def finish(keep):
+            if state["done"]:
+                return
+            state["done"] = True
+            if not keep:
+                try:
+                    set_refresh_rate(monitor["id"], old_hz)
+                except Exception:
+                    pass
+            self._confirming_hz = False
+            if dlg.winfo_exists():
+                dlg.destroy()
+            self._refresh_monitor()
+
+        def countdown():
+            if state["done"] or not dlg.winfo_exists():
+                return
+            if state["left"] <= 0:
+                finish(False)
+                return
+            info.configure(text=f"Volta a {old_hz} Hz dentro de {state['left']} s se não confirmares.")
+            state["left"] -= 1
+            dlg.after(1000, countdown)
+
+        ctk.CTkButton(row, text="Manter", width=130, height=38, corner_radius=10, fg_color=C["accent"],
+                      hover_color=C["accent_h"], font=(FONT, 13, "bold"),
+                      command=lambda: finish(True)).pack(side="left", padx=6)
+        ctk.CTkButton(row, text=f"Voltar a {old_hz} Hz", width=130, height=38, corner_radius=10,
+                      fg_color=C["card2"], hover_color=C["line"], font=(FONT, 13),
+                      command=lambda: finish(False)).pack(side="left", padx=6)
+        dlg.protocol("WM_DELETE_WINDOW", lambda: finish(False))
+        countdown()
 
     def _refresh_list(self, select=None):
         for w in self.list_frame.winfo_children():
