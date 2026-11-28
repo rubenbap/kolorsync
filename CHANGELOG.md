@@ -1,0 +1,14 @@
+# Alterações
+
+## [1.0.0] — 2026-11-28
+### Adicionado
+- Perfis de cor por jogo: gama, brilho, contraste, vermelho/verde/azul e saturação.
+- Aplicação automática quando o jogo está em primeiro plano; cores normais ao sair.
+- Perfil para o ambiente de trabalho (fora dos jogos).
+- Deteção automática de jogos instalados (Steam, Epic, GOG, Riot; no macOS Steam e Aplicações).
+- Ícones dos jogos lidos do próprio executável.
+- Saturação em placas NVIDIA (vibração digital) e AMD.
+- Notificação discreta ao ativar um perfil.
+- Predefinições: Vívido, Visibilidade, Cinema, Noite, Competitivo.
+- Pré-visualização e teste no ecrã.
+- Suporte para macOS (sem saturação).

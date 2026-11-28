@@ -1,0 +1,75 @@
+# Compila o Kolorsync para Windows e macOS.
+# - Em cada push/PR: compila e guarda os ficheiros como "artifacts" da execução.
+# - Ao criar uma tag v* (ex.: v1.0.0): cria um Release com o .exe e o .app prontos a transferir.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: python -m pip install -r requirements.txt
+      - name: Verificar sintaxe
+        run: python -m py_compile Kolorsync.py kolorsync_common.py platform_win.py platform_mac.py
+      - name: Compilar
+        run: >
+          python -m PyInstaller --noconfirm --noconsole --onefile --name Kolorsync
+          --icon assets/kolorsync.ico --add-data "assets;assets"
+          --collect-all customtkinter --exclude-module platform_mac Kolorsync.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kolorsync-Windows
+          path: dist/Kolorsync.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: python -m pip install -r requirements.txt
+      - name: Compilar
+        run: >
+          python -m PyInstaller --noconfirm --windowed --name Kolorsync
+          --icon assets/kolorsync.icns --add-data "assets:assets"
+          --osx-bundle-identifier com.kolorsync.app
+          --collect-all customtkinter --exclude-module platform_win Kolorsync.py
+      - name: Comprimir a app
+        run: ditto -c -k --keepParent dist/Kolorsync.app Kolorsync-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kolorsync-macOS
+          path: Kolorsync-macOS.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            out/Kolorsync-Windows/Kolorsync.exe
+            out/Kolorsync-macOS/Kolorsync-macOS.zip
