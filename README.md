@@ -11,10 +11,14 @@
 </p>
 
 <p align="center">
+  <img src="assets/demo.gif" width="820" alt="Demonstração do Kolorsync">
+</p>
+
+<p align="center">
   <img src="assets/screenshot.png" width="820" alt="Painel do Kolorsync">
 </p>
 
-> A imagem é uma pré-visualização do design; os ícones dos jogos são genéricos.
+> As imagens são uma pré-visualização do design; os jogos e os ícones são genéricos.
 > Na app aparecem os ícones verdadeiros, lidos do executável de cada jogo.
 
 ## Funcionalidades
