@@ -40,6 +40,50 @@ def _hex(c):
     return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 
 
+class AutoScrollFrame(ctk.CTkFrame):
+    STEP = 70
+
+    def __init__(self, master, bg):
+        super().__init__(master, fg_color=bg, corner_radius=0)
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+        self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0, yscrollincrement=1)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        self.bar = ctk.CTkScrollbar(self, command=self.canvas.yview, width=12,
+                                    button_color="#2a2f3a", button_hover_color="#8b90a0")
+        self.canvas.configure(yscrollcommand=self.bar.set)
+        self.inner = ctk.CTkFrame(self.canvas, fg_color=bg, corner_radius=0)
+        self._win = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
+        self._bar_on = False
+        self.inner.bind("<Configure>", lambda _e: self._update())
+        self.canvas.bind("<Configure>", self._on_canvas)
+        self.after(200, lambda: self.bind_all("<MouseWheel>", self._on_wheel, add="+"))
+
+    def _on_canvas(self, e):
+        self.canvas.itemconfigure(self._win, width=e.width)
+        self._update()
+
+    def _update(self):
+        self.canvas.configure(scrollregion=(0, 0, 0, self.inner.winfo_reqheight()))
+        need = self.inner.winfo_reqheight() > self.canvas.winfo_height() + 1
+        if need and not self._bar_on:
+            self.bar.grid(row=0, column=1, sticky="ns", padx=(4, 0))
+        elif not need and self._bar_on:
+            self.bar.grid_remove()
+            self.canvas.yview_moveto(0)
+        self._bar_on = need
+
+    def _on_wheel(self, e):
+        if not self._bar_on or not self.winfo_ismapped():
+            return
+        under = self.winfo_containing(e.x_root, e.y_root)
+        if under is None or not str(under).startswith(str(self)):
+            return
+        notches = e.delta / 120 if abs(e.delta) >= 120 else e.delta / 3
+        px = int(-notches * self.STEP) or (-12 if e.delta > 0 else 12)
+        self.canvas.yview_scroll(px, "units")
+
+
 class GlowSlider(tk.Canvas):
     H = 30
 
@@ -49,9 +93,18 @@ class GlowSlider(tk.Canvas):
         self.colors = [_hex(c) for c in colors]
         self.command, self.bgc = command, _hex(bg)
         self.value, self.enabled, self._img = from_, True, None
-        self.bind("<Configure>", lambda _e: self._draw())
+        self._last_w, self._job = None, None
+        self.bind("<Configure>", self._on_resize)
         self.bind("<Button-1>", self._click)
         self.bind("<B1-Motion>", self._click)
+
+    def _on_resize(self, e):
+        if e.width == self._last_w:
+            return
+        self._last_w = e.width
+        if self._job:
+            self.after_cancel(self._job)
+        self._job = self.after(60, self._draw)
 
     def set(self, v):
         self.value = min(max(v, self.lo), self.hi)
@@ -93,6 +146,7 @@ class GlowSlider(tk.Canvas):
 
     def _draw(self):
         from PIL import Image, ImageDraw, ImageFilter, ImageTk
+        self._job = None
         w = self.winfo_width()
         if w < 20:
             return
@@ -484,7 +538,8 @@ class App(ctk.CTk):
                                         command=self.remove_profile)
         self.remove_btn.pack(side="left")
 
-        self.body = ctk.CTkScrollableFrame(main, fg_color="transparent", corner_radius=0)
+        self.body_scroll = AutoScrollFrame(main, C["bg"])
+        self.body = self.body_scroll.inner
         self.body.grid_columnconfigure(0, weight=3)
         self.body.grid_columnconfigure(1, weight=2)
         self.body.grid_rowconfigure(1, weight=1)
@@ -499,7 +554,8 @@ class App(ctk.CTk):
         prev.grid(row=0, column=1, sticky="nsew", pady=(0, 14))
         self.canvas = tk.Canvas(prev, height=150, bg=C["card"], highlightthickness=0)
         self.canvas.pack(fill="x", padx=18, pady=(4, 6))
-        self.canvas.bind("<Configure>", lambda _e: self.draw_preview())
+        self._prev_w, self._prev_job = None, None
+        self.canvas.bind("<Configure>", self._on_preview_resize)
         self.preview = tk.BooleanVar()
         ctk.CTkSwitch(prev, text="Testar no ecrã agora", variable=self.preview, font=(FONT, 13),
                       progress_color=C["accent"], command=self.on_preview).pack(anchor="w", padx=18, pady=(4, 16))
@@ -574,7 +630,7 @@ class App(ctk.CTk):
             self.preview.set(False)
             self.on_preview()
         self.selected = exe
-        for w in (self.empty, self.header, self.body, self.footer):
+        for w in (self.empty, self.header, self.body_scroll, self.footer):
             w.grid_forget()
         if self.tip:
             self.tip.grid_forget()
@@ -583,7 +639,7 @@ class App(ctk.CTk):
             self._highlight()
             return
         self.header.grid(row=0, column=0, sticky="ew", pady=(0, 18))
-        self.body.grid(row=1, column=0, sticky="nsew")
+        self.body_scroll.grid(row=1, column=0, sticky="nsew")
         self.footer.grid(row=2, column=0, sticky="ew")
         if self.tip:
             self.tip.grid(row=3, column=0, sticky="ew", pady=(8, 0))
@@ -935,7 +991,16 @@ class App(ctk.CTk):
         except OSError as e:
             messagebox.showerror(APP_NAME, f"Não foi possível alterar o arranque: {e}")
 
+    def _on_preview_resize(self, e):
+        if e.width == self._prev_w:
+            return
+        self._prev_w = e.width
+        if self._prev_job:
+            self.after_cancel(self._prev_job)
+        self._prev_job = self.after(60, self.draw_preview)
+
     def draw_preview(self):
+        self._prev_job = None
         c = self.canvas
         c.delete("all")
         w = max(c.winfo_width(), 200)
