@@ -1,5 +1,11 @@
 # Alterações
 
+## [1.1.1] — 2026-11-28
+### Corrigido
+- Em ecrãs mais baixos as barras Azul e Saturação ficavam escondidas: o painel passa a deslizar e está mais compacto.
+- A roda do rato deixa de mudar os valores das barras sem querer.
+- A dica sobre a gama já não sai da janela.
+
 ## [1.1.0] — 2026-11-28
 ### Adicionado
 - Cartão Monitor: ver e alterar a taxa de atualização (Hz) de cada monitor, com confirmação e reversão automática.
