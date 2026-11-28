@@ -91,12 +91,9 @@ Para criar o executável:
 
 ### Publicar uma versão
 
-O GitHub Actions compila as duas versões em cada push. Para criar um Release com os ficheiros prontos a transferir:
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+O GitHub Actions compila as duas versões em cada push para `main` e publica-as num Release
+com o número que está no ficheiro `VERSION`. Para lançar uma versão nova, muda esse número
+(por exemplo para `1.2.0`) e faz push.
 
 ## Estrutura
 
