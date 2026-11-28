@@ -1,5 +1,10 @@
 # Alterações
 
+## [1.1.2] — 2026-11-28
+### Corrigido
+- Redimensionar a janela deixou de ser lento: as barras e a pré-visualização só se redesenham quando a largura muda.
+- A barra de deslocamento só aparece quando o painel não cabe na janela, e a roda do rato desliza mais depressa.
+
 ## [1.1.1] — 2026-11-28
 ### Corrigido
 - Em ecrãs mais baixos as barras Azul e Saturação ficavam escondidas: o painel passa a deslizar e está mais compacto.
