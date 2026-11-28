@@ -41,7 +41,7 @@ def _hex(c):
 
 
 class GlowSlider(tk.Canvas):
-    H = 34
+    H = 30
 
     def __init__(self, master, from_, to, step, colors, command=None, bg="#1b1e25"):
         super().__init__(master, height=self.H, bg=bg, highlightthickness=0, bd=0, cursor="hand2")
@@ -52,7 +52,6 @@ class GlowSlider(tk.Canvas):
         self.bind("<Configure>", lambda _e: self._draw())
         self.bind("<Button-1>", self._click)
         self.bind("<B1-Motion>", self._click)
-        self.bind("<MouseWheel>", self._wheel)
 
     def set(self, v):
         self.value = min(max(v, self.lo), self.hi)
@@ -81,13 +80,6 @@ class GlowSlider(tk.Canvas):
             self.set(v)
             if self.command:
                 self.command(v)
-
-    def _wheel(self, e):
-        if not self.enabled:
-            return
-        self.set(round(self.value + (self.step if e.delta > 0 else -self.step), 4))
-        if self.command:
-            self.command(self.value)
 
     def _gradient(self, n):
         cols, out = self.colors, []
@@ -492,7 +484,7 @@ class App(ctk.CTk):
                                         command=self.remove_profile)
         self.remove_btn.pack(side="left")
 
-        self.body = ctk.CTkFrame(main, fg_color="transparent")
+        self.body = ctk.CTkScrollableFrame(main, fg_color="transparent", corner_radius=0)
         self.body.grid_columnconfigure(0, weight=3)
         self.body.grid_columnconfigure(1, weight=2)
         self.body.grid_rowconfigure(1, weight=1)
@@ -541,24 +533,25 @@ class App(ctk.CTk):
         self.save_btn.grid(row=0, column=4, padx=(4, 12))
 
         if not gamma_range_unlocked():
-            self.tip = ctk.CTkLabel(main, font=(FONT, 11), text_color=C["warn"], justify="left",
-                                    text="Dica: para valores extremos de gama, cria o DWORD GdiIcmGammaRange = 256 em "
-                                         "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ICM e reinicia.")
+            self.tip = ctk.CTkLabel(main, font=(FONT, 11), text_color=C["warn"], justify="left", anchor="w",
+                                    wraplength=640,
+                                    text="Dica: o Windows limita valores extremos de gama. "
+                                         "Vê a secção Limitações do README para os desbloquear.")
         else:
             self.tip = None
 
     def _card(self, parent, title):
         card = ctk.CTkFrame(parent, fg_color=C["card"], corner_radius=18)
         ctk.CTkLabel(card, text=title, font=(FONT, 15, "bold"), text_color=C["text"]
-                     ).pack(anchor="w", padx=18, pady=(14, 6))
+                     ).pack(anchor="w", padx=18, pady=(12, 2))
         return card
 
     def _slider_row(self, card, key, label, lo, hi, step):
         row = ctk.CTkFrame(card, fg_color="transparent")
-        row.pack(fill="x", padx=18, pady=(2, 8))
+        row.pack(fill="x", padx=18, pady=(0, 6))
         top = ctk.CTkFrame(row, fg_color="transparent")
         top.pack(fill="x")
-        ctk.CTkLabel(top, text=label, font=(FONT, 13), text_color=C["muted"]).pack(side="left")
+        ctk.CTkLabel(top, text=label, font=(FONT, 12), text_color=C["muted"]).pack(side="left")
         val = ctk.CTkLabel(top, text="", font=(FONT, 13, "bold"), text_color=C["text"])
         val.pack(side="right")
         sl = GlowSlider(row, lo, hi, step, SLIDER_COLORS[key], bg=C["card"],
@@ -593,7 +586,7 @@ class App(ctk.CTk):
         self.body.grid(row=1, column=0, sticky="nsew")
         self.footer.grid(row=2, column=0, sticky="ew")
         if self.tip:
-            self.tip.grid(row=3, column=0, sticky="w", pady=(8, 0))
+            self.tip.grid(row=3, column=0, sticky="ew", pady=(8, 0))
         p = self.cfg["profiles"][exe]
         self.vals = {k: p[k] for k in DEFAULT_PROFILE}
         desk = exe == DESKTOP
