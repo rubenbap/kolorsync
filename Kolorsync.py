@@ -1,11 +1,3 @@
-"""
-Kolorsync — perfis de cor por jogo (Windows e macOS)
-Altera gama, brilho, contraste, cor (R/G/B) e saturação apenas enquanto o
-jogo escolhido está em primeiro plano. Guarda tudo na pasta de definições
-(%APPDATA%\\Kolorsync no Windows, ~/Library/Application Support/Kolorsync no macOS).
-
-Requer: Python 3.9+  e  pip install customtkinter pillow
-"""
 import os
 import sys
 import tkinter as tk
@@ -17,13 +9,12 @@ except ImportError:
     sys.exit("Falta o CustomTkinter. Instala com:  pip install customtkinter pillow")
 
 if sys.platform == "win32":
-    from platform_win import *  # noqa: F401,F403
+    from platform_win import *
 elif sys.platform == "darwin":
-    from platform_mac import *  # noqa: F401,F403
+    from platform_mac import *
 else:
     sys.exit("O Kolorsync funciona em Windows e macOS.")
 
-# ---------------------------------------------------------------- interface
 import colorsys
 
 C = {
@@ -33,7 +24,7 @@ C = {
 }
 FONT = ".AppleSystemUIFont" if sys.platform == "darwin" else "Segoe UI"
 
-SLIDER_COLORS = {  # gradiente de cada barra
+SLIDER_COLORS = {
     "gamma": ["#6d4aff", "#c084fc"],
     "brightness": ["#f59e0b", "#fde047"],
     "contrast": ["#0891b2", "#67e8f9"],
@@ -50,7 +41,6 @@ def _hex(c):
 
 
 class GlowSlider(tk.Canvas):
-    """Barra grossa com gradiente, brilho por baixo e botão branco com ponto colorido."""
     H = 34
 
     def __init__(self, master, from_, to, step, colors, command=None, bg="#1b1e25"):
@@ -114,7 +104,7 @@ class GlowSlider(tk.Canvas):
         w = self.winfo_width()
         if w < 20:
             return
-        ss, H = 2, self.H  # supersampling para bordas suaves
+        ss, H = 2, self.H
         W2, H2 = w * ss, H * ss
         img = Image.new("RGBA", (W2, H2), self.bgc + (255,))
         pad, th = H2 // 2, 14 * ss
@@ -160,7 +150,6 @@ class GlowSlider(tk.Canvas):
         self.create_image(0, 0, image=self._img, anchor="nw")
 
 
-
 GROUPS = [
     ("Imagem", [("gamma", "Gama", 0.3, 2.8, 0.01),
                 ("brightness", "Brilho", -0.5, 0.5, 0.01),
@@ -183,7 +172,6 @@ PRESETS = {
 
 
 def curve(p, x):
-    """Mesma fórmula da rampa de gama, para a pré-visualização (x 0..1 → 3 canais 0..1)."""
     out = []
     for mult in (p["red"], p["green"], p["blue"]):
         v = x ** (1.0 / max(p["gamma"], 0.05))
@@ -194,7 +182,6 @@ def curve(p, x):
 
 def adjust_rgb(p, rgb):
     r, g, b = rgb
-    # vibração aproximada: aumenta a saturação
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
     s = min(s * (1 + (p["vibrance"] - 50) / 50 * 0.8), 1.0)
     r, g, b = colorsys.hsv_to_rgb(h, s, v)
@@ -238,7 +225,6 @@ class App(ctk.CTk):
             self.iconify()
         self.after(300, self.tick)
 
-    # ================================================================ sidebar
     def _build_sidebar(self):
         sb = ctk.CTkFrame(self, width=290, corner_radius=0, fg_color=C["side"])
         sb.grid(row=0, column=0, sticky="nsw")
@@ -329,7 +315,6 @@ class App(ctk.CTk):
             state.configure(text="● ao vivo" if live else "●",
                             text_color=C["ok"] if p["enabled"] else C["line"])
 
-    # ================================================================ main
     def _build_main(self):
         main = ctk.CTkFrame(self, fg_color="transparent")
         main.grid(row=0, column=1, sticky="nsew", padx=28, pady=(24, 16))
@@ -337,7 +322,6 @@ class App(ctk.CTk):
         main.grid_rowconfigure(1, weight=1)
         self.main = main
 
-        # ---- estado vazio
         self.empty = ctk.CTkFrame(main, fg_color=C["card"], corner_radius=20)
         ctk.CTkLabel(self.empty, text="", image=self.brand(96)).pack(pady=(70, 10))
         ctk.CTkLabel(self.empty, text="Cria o teu primeiro perfil", font=(FONT, 22, "bold"),
@@ -349,7 +333,6 @@ class App(ctk.CTk):
                       fg_color=C["accent"], hover_color=C["accent_h"], font=(FONT, 14, "bold"),
                       command=self.open_add_dialog).pack(pady=16)
 
-        # ---- cabeçalho
         self.header = ctk.CTkFrame(main, fg_color="transparent")
         self.header.grid_columnconfigure(0, weight=1)
         head = ctk.CTkFrame(self.header, fg_color="transparent")
@@ -379,7 +362,6 @@ class App(ctk.CTk):
                                         command=self.remove_profile)
         self.remove_btn.pack(side="left")
 
-        # ---- corpo
         self.body = ctk.CTkFrame(main, fg_color="transparent")
         self.body.grid_columnconfigure(0, weight=3)
         self.body.grid_columnconfigure(1, weight=2)
@@ -411,7 +393,6 @@ class App(ctk.CTk):
                           ).grid(row=i // 2, column=i % 2, sticky="ew", padx=4, pady=4)
         grid.grid_columnconfigure((0, 1), weight=1)
 
-        # ---- rodapé
         self.footer = ctk.CTkFrame(main, fg_color=C["card"], corner_radius=14, height=58)
         self.footer.grid_columnconfigure(1, weight=1)
         self.status_dot = ctk.CTkLabel(self.footer, text="●", font=(FONT, 14), text_color=C["muted"])
@@ -457,9 +438,7 @@ class App(ctk.CTk):
             sl.configure_state(False)
         self.sliders[key] = (sl, val)
 
-    # ================================================================ perfis
     def select_profile(self, exe):
-        """Clique na lista: pergunta antes de deitar fora alterações por guardar."""
         if exe == self.selected:
             return
         if self.dirty and not messagebox.askyesno(
@@ -519,7 +498,6 @@ class App(ctk.CTk):
         return p
 
     def brand(self, size):
-        """Logótipo do Kolorsync como CTkImage."""
         if not hasattr(self, "_brand"):
             self._brand = {}
         if size not in self._brand:
@@ -531,7 +509,6 @@ class App(ctk.CTk):
         return self._brand[size]
 
     def icon_for(self, exe, size):
-        """CTkImage do ícone do jogo (ou None, e aí mostra-se a inicial)."""
         if not hasattr(self, "_icons"):
             self._icons, self._pil = {}, {}
         if exe == DESKTOP:
@@ -577,7 +554,6 @@ class App(ctk.CTk):
             self.selected = None
             self._refresh_list()
 
-    # ---- deteção automática de jogos instalados
     def open_scan_dialog(self):
         dlg = ctk.CTkToplevel(self, fg_color=C["bg"])
         dlg.title("Jogos instalados")
@@ -661,7 +637,6 @@ class App(ctk.CTk):
 
         poll()
 
-    # ---- diálogo adicionar
     def open_add_dialog(self):
         dlg = ctk.CTkToplevel(self, fg_color=C["bg"])
         dlg.title("Adicionar jogo")
@@ -723,7 +698,6 @@ class App(ctk.CTk):
         if path:
             self._add(os.path.basename(path), path)
 
-    # ---- edição
     def on_slide(self, key, v):
         self.vals[key] = int(round(v)) if STEPS[key] == 1 else round(v, 2)
         self._fmt(key, self.sliders[key][1])
@@ -787,7 +761,6 @@ class App(ctk.CTk):
             self.toast("Notificações ligadas", "Vais ver um aviso quando um perfil for ativado", None)
 
     def toast(self, title, subtitle, exe):
-        """Aviso pequeno no canto. Nunca deixa a app falhar por causa de um aviso."""
         try:
             if notifications_allowed():
                 self._toast_window(title, subtitle, exe)
@@ -795,7 +768,6 @@ class App(ctk.CTk):
             pass
 
     def _toast_window(self, title, subtitle, exe):
-        """Janela sem moldura (como uma dica de ferramenta): não rouba o foco e deixa passar os cliques."""
         old = getattr(self, "_toast", None)
         if old is not None and old.winfo_exists():
             old.destroy()
@@ -840,7 +812,6 @@ class App(ctk.CTk):
         except OSError as e:
             messagebox.showerror(APP_NAME, f"Não foi possível alterar o arranque: {e}")
 
-    # ---- pré-visualização
     def draw_preview(self):
         c = self.canvas
         c.delete("all")
@@ -865,7 +836,6 @@ class App(ctk.CTk):
                               font=(FONT, 9, "bold"))
             y += h + (10 if i == 1 else 4)
 
-    # ================================================================ motor
     def apply_profile(self, p):
         try:
             self.gamma_ok = apply_gamma(p)
@@ -899,9 +869,9 @@ class App(ctk.CTk):
                 game_on = bool(prof and prof["enabled"])
                 if game_on and not prof.get("path"):
                     prof["path"] = foreground_path() or ""
-                    save_config(self.cfg)  # em silêncio: corre a cada 0,7 s
+                    save_config(self.cfg)
                     self._forget_icon(exe)
-                    if not self.dirty:  # não perder edições por guardar
+                    if not self.dirty:
                         self._refresh_list(select=self.selected)
                 target = exe if game_on else (DESKTOP if profiles[DESKTOP]["enabled"] else None)
                 if target != self.active:
@@ -930,7 +900,6 @@ class App(ctk.CTk):
             self.after(700, self.tick)
 
     def cleanup(self):
-        """Repõe as cores originais. Chamado ao fechar e também em caso de erro."""
         if getattr(self, "_cleaned", False):
             return
         self._cleaned = True
@@ -957,7 +926,7 @@ def main():
     app = App(start_minimized="--minimized" in sys.argv)
     import atexit
     import signal
-    atexit.register(app.cleanup)  # repõe as cores mesmo que a app feche de forma inesperada
+    atexit.register(app.cleanup)
     try:
         signal.signal(signal.SIGTERM, lambda *_: (app.cleanup(), sys.exit(0)))
     except (ValueError, OSError):

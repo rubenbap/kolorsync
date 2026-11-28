@@ -1,6 +1,3 @@
-# Compila o Kolorsync para Windows e macOS.
-# - Em cada push/PR: compila e guarda os ficheiros como "artifacts" da execução.
-# - Ao criar uma tag v* (ex.: v1.0.0): cria um Release com o .exe e o .app prontos a transferir.
 name: Build
 
 on:

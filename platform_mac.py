@@ -1,10 +1,3 @@
-"""Kolorsync — backend macOS.
-
-- App em primeiro plano: NSWorkspace (só pergunta ao sistema qual é a app ativa).
-- Gama/brilho/contraste/RGB: CoreGraphics (CGSetDisplayTransferByTable), o mesmo
-  mecanismo das apps de calibração. É reposto automaticamente quando a app fecha.
-- Saturação: o macOS não dá acesso à vibração da placa gráfica, por isso fica desligada.
-"""
 import ctypes
 import ctypes.util
 import glob
@@ -14,7 +7,7 @@ import re
 import sys
 import difflib
 
-from kolorsync_common import *  # noqa: F401,F403
+from kolorsync_common import *
 from kolorsync_common import NoSaturation, CONFIG_DIR, game_icon as _gi
 
 PLATFORM_NAME = "macOS"
@@ -23,7 +16,6 @@ APP_FILE_LABEL = "app"
 APP_FILETYPES = [("Aplicações", "*.app"), ("Todos", "*")]
 SATURATION_UNAVAILABLE = "Saturação: indisponível no macOS"
 
-# ---------------------------------------------------------------- Objective-C via ctypes
 _objc = ctypes.CDLL(ctypes.util.find_library("objc"))
 ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
 _objc.objc_getClass.restype = ctypes.c_void_p
@@ -72,14 +64,12 @@ def _workspace():
 
 
 def _app_path(app):
-    """Caminho do .app (ou do executável, se não for um bundle)."""
     bundle = _str(_msg(_msg(app, "bundleURL"), "path"))
     if bundle and bundle.endswith(".app"):
         return bundle
     return _str(_msg(_msg(app, "executableURL"), "path"))
 
 
-# ---------------------------------------------------------------- processos
 def foreground_path():
     with _Pool():
         app = _msg(_workspace(), "frontmostApplication")
@@ -92,7 +82,6 @@ def foreground_exe():
 
 
 def list_windows():
-    """[(chave, nome, caminho)] das apps normais abertas."""
     out = {}
     own = os.getpid()
     with _Pool():
@@ -100,7 +89,7 @@ def list_windows():
         n = _msg(apps, "count", restype=ctypes.c_ulong) or 0
         for i in range(n):
             app = _msg(apps, "objectAtIndex:", i, argtypes=(ctypes.c_ulong,))
-            if _msg(app, "activationPolicy", restype=ctypes.c_long) != 0:  # só apps "normais"
+            if _msg(app, "activationPolicy", restype=ctypes.c_long) != 0:
                 continue
             if _msg(app, "processIdentifier", restype=ctypes.c_int) == own:
                 continue
@@ -113,7 +102,6 @@ def list_windows():
     return sorted((k, n, p) for k, (n, p) in out.items())
 
 
-# ---------------------------------------------------------------- ícones
 def _extract_icon(path, size=256):
     from PIL import Image
     import io
@@ -129,7 +117,6 @@ def _extract_icon(path, size=256):
         ptr = _msg(tiff, "bytes")
         data = ctypes.string_at(ptr, length)
     im = Image.open(io.BytesIO(data))
-    # o TIFF traz vários tamanhos; escolhe o maior
     best, frame = None, 0
     try:
         while True:
@@ -151,7 +138,6 @@ def extract_icon_small(path):
     return img.resize((64, 64)) if img else None
 
 
-# ---------------------------------------------------------------- gama (CoreGraphics)
 _cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
 _cg.CGGetActiveDisplayList.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32),
                                        ctypes.POINTER(ctypes.c_uint32)]
@@ -190,7 +176,7 @@ def reset_gamma():
 
 
 def gamma_range_unlocked():
-    return True  # o macOS não tem o limite de gama do Windows
+    return True
 
 
 def make_saturation():
@@ -205,7 +191,6 @@ _lock_file = None
 
 
 def acquire_single_instance():
-    """Garante que só há um Kolorsync aberto."""
     global _lock_file
     import fcntl
     try:
@@ -217,7 +202,6 @@ def acquire_single_instance():
         return False
 
 
-# ---------------------------------------------------------------- arranque com o macOS (LaunchAgent)
 _AGENT = os.path.expanduser("~/Library/LaunchAgents/com.kolorsync.app.plist")
 
 
@@ -241,7 +225,6 @@ def autostart_set(on):
         os.remove(_AGENT)
 
 
-# ---------------------------------------------------------------- deteção de jogos instalados
 SKIP_GAMES = ("redistributable", "steamworks", "sdk", "dedicated server", "soundtrack", "benchmark")
 
 
@@ -284,7 +267,6 @@ def _steam_games():
 
 
 def _applications_games():
-    """Apps em /Applications marcadas como jogo (categoria public.app-category.*games)."""
     out = []
     for base in ("/Applications", os.path.expanduser("~/Applications")):
         for app in glob.glob(os.path.join(base, "*.app")) + glob.glob(os.path.join(base, "*", "*.app")):
@@ -311,7 +293,6 @@ def scan_installed_games():
     return sorted(found.values(), key=lambda g: g[0].lower())
 
 
-# ---------------------------------------------------------------- notificação e ícone da janela
 def prepare_toast(t):
     try:
         t.attributes("-transparent", True)
@@ -322,7 +303,7 @@ def prepare_toast(t):
 
 
 def make_click_through(t):
-    pass  # no macOS uma janela sem moldura não rouba o foco ao jogo
+    pass
 
 
 def set_window_icon(root):

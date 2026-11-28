@@ -1,5 +1,4 @@
 @echo off
-REM Kolorsync - cria dist\Kolorsync.exe
 cd /d "%~dp0.."
 python -m pip install --upgrade -r requirements.txt || goto :erro
 python -m PyInstaller --noconfirm --noconsole --onefile --name Kolorsync ^

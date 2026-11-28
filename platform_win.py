@@ -1,4 +1,3 @@
-"""Kolorsync — backend Windows (gama GDI, NVIDIA NvAPI, AMD ADL, deteção de jogos)."""
 import ctypes
 import difflib
 import glob
@@ -8,7 +7,7 @@ import re
 import sys
 from ctypes import wintypes
 
-from kolorsync_common import *  # noqa: F401,F403
+from kolorsync_common import *
 from kolorsync_common import NoSaturation, APP_NAME, DEFAULT_PROFILE, game_icon as _gi
 
 PLATFORM_NAME = "Windows"
@@ -17,7 +16,6 @@ SYSTEM32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
 
 
 def _system_dll(name):
-    """Carrega uma DLL do driver só a partir da System32, nunca da pasta atual."""
     path = os.path.join(SYSTEM32, name)
     if not os.path.isfile(path):
         raise OSError(f"{name} não encontrada")
@@ -28,11 +26,6 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
-# ---------------------------------------------------------------- processos
-# Anti-cheat: a app NUNCA abre um handle ao processo do jogo (sem OpenProcess,
-# sem leitura de memória, sem injeção, sem overlay). O caminho do .exe é obtido
-# pelo PID através de NtQuerySystemInformation(SystemProcessIdInformation),
-# o mesmo tipo de consulta que o Gestor de Tarefas faz.
 user32.GetForegroundWindow.restype = wintypes.HWND
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 ntdll = ctypes.WinDLL("ntdll")
@@ -105,7 +98,6 @@ EnumWindowsProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPAR
 
 
 def list_windows():
-    """Devolve [(exe, título, caminho)] das janelas visíveis abertas."""
     found = {}
 
     def cb(hwnd, _):
@@ -123,11 +115,6 @@ def list_windows():
 
     user32.EnumWindows(EnumWindowsProc(cb), 0)
     return sorted((exe, t, p) for exe, (t, p) in found.items())
-
-
-# ---------------------------------------------------------------- ícones dos jogos
-# Lidos do ficheiro .exe no disco (como o Explorador do Windows faz) — nunca do
-# processo em execução. Ficam em cache em %APPDATA%\Kolorsync\icons.
 
 
 class ICONINFO(ctypes.Structure):
@@ -174,9 +161,9 @@ def _extract_icon(path, size=256):
         if not got:
             return None
         img = Image.frombuffer("RGBA", (size, size), buf.raw, "raw", "BGRA", 0, 1)
-        if img.getchannel("A").getextrema()[1] == 0:  # ícones antigos sem alfa
+        if img.getchannel("A").getextrema()[1] == 0:
             img.putalpha(255)
-        bbox = img.getbbox()  # corta margens transparentes
+        bbox = img.getbbox()
         return img.crop(bbox) if bbox else img
     finally:
         for bm in (info.hbmColor, info.hbmMask):
@@ -185,7 +172,6 @@ def _extract_icon(path, size=256):
         user32.DestroyIcon(hicon)
 
 
-# ---------------------------------------------------------------- gama (GDI)
 class DISPLAY_DEVICEW(ctypes.Structure):
     _fields_ = [("cb", wintypes.DWORD), ("DeviceName", wintypes.WCHAR * 32),
                 ("DeviceString", wintypes.WCHAR * 128), ("StateFlags", wintypes.DWORD),
@@ -197,7 +183,7 @@ gdi32.CreateDCW.restype = wintypes.HDC
 gdi32.CreateDCW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p]
 gdi32.SetDeviceGammaRamp.argtypes = [wintypes.HDC, ctypes.c_void_p]
 gdi32.GetDeviceGammaRamp.argtypes = [wintypes.HDC, ctypes.c_void_p]
-_original_ramps = {}  # rampa de cada monitor antes de o Kolorsync mexer (calibração ICC incluída)
+_original_ramps = {}
 gdi32.DeleteDC.argtypes = [wintypes.HDC]
 
 
@@ -208,7 +194,7 @@ def displays():
         dd.cb = ctypes.sizeof(dd)
         if not user32.EnumDisplayDevicesW(None, i, ctypes.byref(dd), 0):
             break
-        if dd.StateFlags & 0x1:  # DISPLAY_DEVICE_ATTACHED_TO_DESKTOP
+        if dd.StateFlags & 0x1:
             out.append(dd.DeviceName)
         i += 1
     return out
@@ -241,7 +227,6 @@ def _set_ramp(name, ramp):
 
 
 def apply_gamma(p):
-    """Aplica a todos os monitores. Devolve True se todos aceitaram."""
     ramp = build_ramp(p)
     ok = True
     for name in displays():
@@ -250,13 +235,11 @@ def apply_gamma(p):
 
 
 def reset_gamma():
-    """Repõe a rampa original de cada monitor (ou linear, se não houver)."""
     linear = build_ramp(DEFAULT_PROFILE)
     for name in displays():
         _set_ramp(name, _original_ramps.get(name, linear))
 
 
-# ---------------------------------------------------------------- NVIDIA vibração
 class NV_DVC_INFO(ctypes.Structure):
     _fields_ = [("version", ctypes.c_uint32), ("currentLevel", ctypes.c_int32),
                 ("minLevel", ctypes.c_int32), ("maxLevel", ctypes.c_int32)]
@@ -308,7 +291,6 @@ class NvidiaVibrance:
         return info if self._get(h, 0, ctypes.byref(info)) == 0 else None
 
     def set_percent(self, pct):
-        """pct 50..100 (igual ao Painel de Controlo NVIDIA)."""
         if not self.ok:
             return
         level = round((min(max(pct, 50), 100) - 50) / 50 * self.max_level)
@@ -324,8 +306,6 @@ class NvidiaVibrance:
         pass
 
 
-# ---------------------------------------------------------------- AMD saturação (ADL)
-# Mesma API do driver usada pelo AMD Adrenalin e pelo VibranceGUI.
 class AdapterInfo(ctypes.Structure):
     _fields_ = [("iSize", ctypes.c_int), ("iAdapterIndex", ctypes.c_int), ("strUDID", ctypes.c_char * 256),
                 ("iBusNumber", ctypes.c_int), ("iDeviceNumber", ctypes.c_int), ("iFunctionNumber", ctypes.c_int),
@@ -416,7 +396,6 @@ class AmdSaturation:
 
 
 def make_saturation():
-    """Escolhe NVIDIA (vibração digital) ou AMD (saturação) conforme a placa."""
     for cls in (NvidiaVibrance, AmdSaturation):
         try:
             backend = cls()
@@ -426,9 +405,6 @@ def make_saturation():
             pass
     return NoSaturation()
 
-
-# ---------------------------------------------------------------- deteção de jogos instalados
-# Só lê ficheiros de configuração das lojas e o disco. Não toca em processos.
 
 SKIP_EXE = ("unins", "setup", "redist", "vcredist", "vc_redist", "dxsetup", "crash", "report", "helper",
             "prereq", "easyanticheat", "battleye", "beservice", "eac", "updater", "install", "dotnet",
@@ -448,7 +424,6 @@ def _acronym(name):
 
 
 def best_exe(folder, name, max_depth=5):
-    """Adivinha o executável principal de um jogo numa pasta."""
     cands = []
     base_depth = folder.rstrip("\\/").count(os.sep)
     for root, dirs, files in os.walk(folder):
@@ -529,7 +504,7 @@ def _epic_games():
             continue
         hint = os.path.join(folder, exe)
         if "launcher" in exe.lower():
-            hint = None  # ex.: Fortnite abre o *-Shipping.exe e não o launcher
+            hint = None
         out.append((name, "Epic", folder, hint))
     return out
 
@@ -587,7 +562,6 @@ def _riot_games():
 
 
 def scan_installed_games():
-    """Devolve [(nome, loja, caminho_exe)] dos jogos instalados."""
     found = {}
     for fn in (_steam_games, _epic_games, _gog_games, _riot_games):
         try:
@@ -607,7 +581,6 @@ def scan_installed_games():
     return sorted(found.values(), key=lambda g: g[0].lower())
 
 
-# ---------------------------------------------------------------- notificação discreta
 GWL_EXSTYLE = -20
 WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT = 0x08000000, 0x00000080, 0x00000020
 user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -616,7 +589,6 @@ user32.GetParent.restype = wintypes.HWND
 user32.GetParent.argtypes = [wintypes.HWND]
 
 
-# ---------------------------------------------------------------- arranque com Windows
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
@@ -661,8 +633,6 @@ def gamma_range_unlocked():
         return False
 
 
-
-
 def game_icon(exe, path=None):
     return _gi(exe, path, _extract_icon)
 
@@ -671,7 +641,6 @@ def extract_icon_small(path):
     return _extract_icon(path, 64)
 
 
-# ---------------------------------------------------------------- notificação (janela que não rouba o foco)
 TOAST_KEY = "#010203"
 
 
@@ -679,12 +648,10 @@ shell32 = ctypes.WinDLL("shell32")
 
 
 def notifications_allowed():
-    """Não mostra avisos com um jogo em ecrã inteiro exclusivo (D3D) ou em modo apresentação,
-    tal como o próprio Windows faz."""
     state = ctypes.c_int(0)
     try:
         if shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0:
-            return state.value not in (3, 4)  # QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
+            return state.value not in (3, 4)
     except Exception:
         pass
     return True
@@ -709,12 +676,11 @@ _mutex = None
 
 
 def acquire_single_instance():
-    """Garante que só há um Kolorsync aberto (dois a mexer na gama ao mesmo tempo dariam conflito)."""
     global _mutex
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
     _mutex = kernel32.CreateMutexW(None, False, "Local\\KolorsyncSingleInstance")
-    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+    return ctypes.get_last_error() != 183
 
 
 def set_window_icon(root):
