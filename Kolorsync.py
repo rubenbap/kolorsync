@@ -97,6 +97,7 @@ class GlowSlider(tk.Canvas):
         self.bind("<Configure>", self._on_resize)
         self.bind("<Button-1>", self._click)
         self.bind("<B1-Motion>", self._click)
+        self.bind("<MouseWheel>", self._wheel)
 
     def _on_resize(self, e):
         if e.width == self._last_w:
@@ -133,6 +134,22 @@ class GlowSlider(tk.Canvas):
             self.set(v)
             if self.command:
                 self.command(v)
+
+    def _wheel(self, e):
+        if not self.enabled:
+            return "break"
+        notches = e.delta / 120 if abs(e.delta) >= 120 else e.delta
+        fine = bool(e.state & 0x0001)
+        unit = self.step if (fine or self.step >= 1) else 0.05
+        if self.step >= 1 and not fine:
+            unit = 2
+        v = round(self.value + (1 if notches > 0 else -1) * unit, 4)
+        v = min(max(v, self.lo), self.hi)
+        if v != self.value:
+            self.set(v)
+            if self.command:
+                self.command(v)
+        return "break"
 
     def _gradient(self, n):
         cols, out = self.colors, []
