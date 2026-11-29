@@ -1,5 +1,9 @@
 # Alterações
 
+## [1.1.3] — 2026-11-29
+### Corrigido
+- A roda do rato volta a deslizar o painel quando a barra de deslocamento está visível.
+
 ## [1.1.2] — 2026-11-28
 ### Corrigido
 - Redimensionar a janela deixou de ser lento: as barras e a pré-visualização só se redesenham quando a largura muda.
