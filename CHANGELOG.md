@@ -1,5 +1,11 @@
 # Alterações
 
+## [1.3.0] — 2026-11-30
+### Adicionado
+- A app está agora em inglês e português: segue a língua do sistema, e pode ser trocada no painel (Idioma → Auto / PT / EN).
+- README em inglês (o português passa para README.pt.md).
+- Pacote da Store em inglês e português.
+
 ## [1.2.0] — 2026-11-30
 ### Adicionado
 - Pacote MSIX para a Microsoft Store, gerado automaticamente em cada versão.
