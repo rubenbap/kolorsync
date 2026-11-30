@@ -306,12 +306,19 @@ class App(ctk.CTk):
         self.paused = tk.BooleanVar(value=self.cfg["paused"])
         self.autostart = tk.BooleanVar(value=autostart_get())
         self.notify = tk.BooleanVar(value=self.cfg["notify"])
-        for text, var, cmd in (("Pausar Kolorsync", self.paused, self.on_pause),
-                               ("Notificações", self.notify, self.on_notify),
-                               (f"Iniciar com o {PLATFORM_NAME}", self.autostart, self.on_autostart)):
+        packaged = is_packaged()
+        switches = [("Pausar Kolorsync", self.paused, self.on_pause),
+                    ("Notificações", self.notify, self.on_notify)]
+        if not packaged:
+            switches.append((f"Iniciar com o {PLATFORM_NAME}", self.autostart, self.on_autostart))
+        for text, var, cmd in switches:
             ctk.CTkSwitch(bottom, text=text, variable=var, command=cmd, font=(FONT, 13),
                           progress_color=C["accent"], text_color=C["text"]
                           ).pack(anchor="w", padx=16, pady=8)
+        if packaged:
+            ctk.CTkButton(bottom, text=f"Iniciar com o {PLATFORM_NAME}…", height=30, corner_radius=8,
+                          fg_color=C["card2"], hover_color=C["line"], text_color=C["text"], font=(FONT, 12),
+                          command=open_startup_settings).pack(fill="x", padx=16, pady=(4, 12))
 
     def _build_monitor_card(self, sb):
         card = ctk.CTkFrame(sb, fg_color=C["card"], corner_radius=14)
