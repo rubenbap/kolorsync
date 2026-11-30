@@ -1,5 +1,10 @@
 # Alterações
 
+## [1.2.0] — 2026-11-30
+### Adicionado
+- Pacote MSIX para a Microsoft Store, gerado automaticamente em cada versão.
+- Na versão da Store, o arranque com o Windows é ligado nas Definições do Windows (Apps → Arranque).
+
 ## [1.1.3] — 2026-11-29
 ### Corrigido
 - A roda do rato volta a deslizar o painel quando a barra de deslocamento está visível.
