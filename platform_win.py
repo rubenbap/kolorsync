@@ -674,6 +674,20 @@ def autostart_cmd():
     return f'"{pyw}" "{os.path.abspath(sys.argv[0])}" --minimized'
 
 
+def is_packaged():
+    length = ctypes.c_uint32(0)
+    try:
+        fn = kernel32.GetCurrentPackageFullName
+    except AttributeError:
+        return False
+    fn.argtypes = [ctypes.POINTER(ctypes.c_uint32), ctypes.c_wchar_p]
+    return fn(ctypes.byref(length), None) != 15700
+
+
+def open_startup_settings():
+    os.startfile("ms-settings:startupapps")
+
+
 def autostart_get():
     import winreg
     try:
