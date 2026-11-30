@@ -4,108 +4,112 @@
 
 <h1 align="center">Kolorsync</h1>
 
+<p align="center"><b>English</b> · <a href="README.pt.md">Português</a></p>
+
 <p align="center">
-  Perfis de cor por jogo para Windows e macOS.<br>
-  Afina a gama, o brilho, o contraste, as cores e a saturação <b>só dentro de cada jogo</b>.<br>
-  Quando sais do jogo, o ecrã volta ao normal.
+  Per-game color profiles for Windows and macOS.<br>
+  Tune gamma, brightness, contrast, colors and saturation <b>only while each game is running</b>.<br>
+  When you leave the game, your screen goes back to normal.
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" width="820" alt="Demonstração do Kolorsync">
+  <img src="assets/demo.gif" width="820" alt="Kolorsync demo">
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" width="820" alt="Painel do Kolorsync">
+  <img src="assets/screenshot.png" width="820" alt="Kolorsync panel">
 </p>
 
-> As imagens são uma pré-visualização do design; os jogos e os ícones são genéricos.
-> Na app aparecem os ícones verdadeiros, lidos do executável de cada jogo.
+> These images are a design preview; the games and icons are generic.
+> The app shows the real icons, read from each game's executable.
 
-## Funcionalidades
+## Features
 
-- **Perfis por jogo**: gama, brilho, contraste, vermelho, verde, azul e saturação.
-- **Automático**: o perfil é aplicado quando o jogo fica em primeiro plano e removido quando sais (Alt+Tab incluído).
-- **Ambiente de trabalho**: um perfil próprio para quando não estás a jogar.
-- **Deteção de jogos instalados**: Steam, Epic, GOG e Riot (no macOS: Steam e pasta Aplicações).
-- **Ícones dos jogos**, lidos do próprio executável, sem internet.
-- **Saturação** em placas NVIDIA (vibração digital) e AMD.
-- **Predefinições**: Vívido, Visibilidade, Cinema, Noite e Competitivo.
-- **Notificação discreta** quando um perfil é ativado.
-- **Hz do monitor**: vê e muda a taxa de atualização sem ir às definições do sistema, com confirmação automática (se o ecrã falhar, volta sozinho aos Hz anteriores em 15 s).
-- **Arranque com o sistema**, pausa rápida e instância única.
+- **Per-game profiles**: gamma, brightness, contrast, red, green, blue and saturation.
+- **Automatic**: the profile is applied when the game comes to the foreground and removed when you leave (Alt+Tab included).
+- **Desktop profile**: a profile of its own for when you're not gaming.
+- **Installed game detection**: Steam, Epic, GOG and Riot (on macOS: Steam and the Applications folder).
+- **Game icons**, read from the executable itself, no internet needed.
+- **Saturation** on NVIDIA (digital vibrance) and AMD GPUs.
+- **Presets**: Vivid, Visibility, Cinema, Night and Competitive.
+- **Subtle notification** when a profile turns on.
+- **Refresh rate**: see and change your display's Hz without opening system settings, with automatic confirmation (if the screen fails, it reverts to the previous rate after 15 s).
+- **English and Portuguese**: follows your system language, or pick one in the panel.
+- **Start with the system**, quick pause and single instance.
 
-## Transferir
+## Download
 
-Vai a **[Releases](../../releases)** e transfere:
+Go to **[Releases](../../releases)** and download:
 
-| Sistema | Ficheiro | Como abrir |
+| System | File | How to open |
 |---|---|---|
-| Windows 10/11 | `Kolorsync.exe` | Duplo clique. Se o SmartScreen avisar: *Mais informações → Executar mesmo assim*. |
-| macOS 12+ | `Kolorsync-macOS.zip` | Descomprime, arrasta para Aplicações e, na primeira vez, *botão direito → Abrir*. |
+| Windows 10/11 | `Kolorsync.exe` | Double-click. If SmartScreen warns you: *More info → Run anyway*. |
+| macOS 12+ | `Kolorsync-macOS.zip` | Unzip, drag to Applications and, the first time, *right-click → Open*. |
 
-O aviso aparece porque a app ainda não tem assinatura digital paga.
+The warning appears because the app doesn't have a paid code-signing certificate yet.
 
 ## Anti-cheat
 
-O Kolorsync foi feito para não interferir com anti-cheats (VAC, Vanguard, EAC, BattlEye, FACEIT):
+Kolorsync is designed not to interfere with anti-cheats (VAC, Vanguard, EAC, BattlEye, FACEIT):
 
-- **Não toca no jogo**: não abre o processo, não lê nem escreve memória, não injeta código, não desenha overlays e não instala drivers.
-- Deteta o jogo ativo perguntando ao sistema qual é a janela em primeiro plano, como o Gestor de Tarefas.
-- As cores usam as mesmas funções do sistema e do driver que o f.lux, a Luz noturna do Windows, o Painel de Controlo NVIDIA, o AMD Adrenalin e o VibranceGUI.
+- **It never touches the game**: it doesn't open the process, doesn't read or write memory, doesn't inject code, draws no overlays and installs no drivers.
+- It finds the active game by asking the system which window is in the foreground, just like Task Manager.
+- Colors use the same system and driver functions as f.lux, Windows Night light, NVIDIA Control Panel, AMD Adrenalin and VibranceGUI.
 
-Nenhum anti-cheat publica uma lista completa do que permite, por isso não há garantias absolutas.
-O FACEIT lista o VibranceGUI, que usa o mesmo método, como seguro.
+No anti-cheat publishes a complete list of what it allows, so there are no absolute guarantees.
+FACEIT lists VibranceGUI, which uses the same method, as safe.
 
-## Privacidade
+## Privacy
 
-- Não usa a internet e não recolhe dados.
-- Não pede permissões de administrador.
-- Só escreve na pasta de definições
-  (`%APPDATA%\Kolorsync` no Windows, `~/Library/Application Support/Kolorsync` no macOS)
-  e, se ligares o arranque automático, numa entrada de arranque do teu utilizador.
-- Ao fechar, repõe as cores originais do monitor, incluindo a calibração que já tinhas.
+- No internet access and no data collection ([privacy policy](PRIVACY.md)).
+- No administrator permissions needed.
+- It only writes to its settings folder
+  (`%APPDATA%\Kolorsync` on Windows, `~/Library/Application Support/Kolorsync` on macOS)
+  and, if you turn on autostart, to a startup entry for your user.
+- When it closes, it restores your display's original colors, including any calibration you already had.
 
-## Limitações
+## Limitations
 
-- **macOS**: a saturação não está disponível (a Apple não dá acesso à vibração da placa gráfica).
-- **Windows**: o sistema limita valores muito extremos de gama. Para os permitir, cria o DWORD
-  `GdiIcmGammaRange = 256` em `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM` e reinicia.
-- Alguns jogos em ecrã inteiro exclusivo ignoram a gama; em modo *sem bordas* funciona sempre.
-- Placas Intel: gama e cores funcionam; a saturação não.
+- **macOS**: saturation isn't available (Apple doesn't expose GPU vibrance).
+- **Windows**: the system limits very extreme gamma values. To allow them, create the DWORD
+  `GdiIcmGammaRange = 256` in `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM` and restart.
+- Some games in exclusive fullscreen ignore gamma; *borderless* mode always works.
+- Intel GPUs: gamma and colors work; saturation doesn't.
 
-## Compilar a partir do código
+## Build from source
 
-Precisas do Python 3.9+ ([python.org](https://www.python.org/downloads/); no Windows marca *Add Python to PATH*).
+You need Python 3.9+ ([python.org](https://www.python.org/downloads/); on Windows tick *Add Python to PATH*).
 
 ```bash
 git clone https://github.com/rubenbap/kolorsync.git
 cd kolorsync
 pip install -r requirements.txt
-python Kolorsync.py          # correr sem compilar
+python Kolorsync.py          # run without building
 ```
 
-Para criar o executável:
+To build the executable:
 
 - **Windows**: `scripts\build_windows.bat` → `dist\Kolorsync.exe`
 - **macOS**: `./scripts/build_macos.sh` → `dist/Kolorsync.app`
 
-### Publicar uma versão
+### Releasing a version
 
-O GitHub Actions compila as duas versões em cada push para `main` e publica-as num Release
-com o número que está no ficheiro `VERSION`. Para lançar uma versão nova, muda esse número
-(por exemplo para `1.2.0`) e faz push.
+GitHub Actions builds both versions on every push to `main` and publishes them in a Release
+named after the number in the `VERSION` file. To ship a new version, change that number
+(for example to `1.3.0`) and push.
 
-## Estrutura
+## Project layout
 
 ```
 Kolorsync.py          interface (CustomTkinter)
-kolorsync_common.py   definições, perfis e validação
-platform_win.py       Windows: gama (GDI), NVIDIA (NvAPI), AMD (ADL), deteção de jogos
-platform_mac.py       macOS: gama (CoreGraphics), app ativa (NSWorkspace), deteção de jogos
-assets/               ícone e imagens
-scripts/              scripts de compilação
+kolorsync_common.py   settings, profiles, validation and translations
+platform_win.py       Windows: gamma (GDI), NVIDIA (NvAPI), AMD (ADL), game detection
+platform_mac.py       macOS: gamma (CoreGraphics), active app (NSWorkspace), game detection
+packaging/            Microsoft Store (MSIX) package
+assets/               icon and images
+scripts/              build scripts
 ```
 
-## Licença
+## License
 
 [MIT](LICENSE)
