@@ -22,6 +22,10 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Verificar sintaxe
         run: python -m py_compile Kolorsync.py kolorsync_common.py platform_win.py platform_mac.py
+      - name: Testar a interface (PT e EN)
+        run: |
+          python scripts/smoke_test.py pt
+          python scripts/smoke_test.py en
       - name: Compilar
         run: >
           python -m PyInstaller --noconfirm --noconsole --onefile --name Kolorsync
