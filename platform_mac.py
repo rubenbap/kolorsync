@@ -11,10 +11,10 @@ from kolorsync_common import *
 from kolorsync_common import NoSaturation, CONFIG_DIR, game_icon as _gi
 
 PLATFORM_NAME = "macOS"
-SCAN_SOURCES = "Steam e Aplicações"
+SCAN_SOURCES = t("scan_mac")
 APP_FILE_LABEL = "app"
-APP_FILETYPES = [("Aplicações", "*.app"), ("Todos", "*")]
-SATURATION_UNAVAILABLE = "Saturação: indisponível no macOS"
+APP_FILETYPES = [(t("applications"), "*.app"), (t("all_files"), "*")]
+SATURATION_UNAVAILABLE = t("sat_no_mac")
 
 _objc = ctypes.CDLL(ctypes.util.find_library("objc"))
 ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
@@ -231,7 +231,8 @@ def list_monitors():
             continue
         hz, shape, arr = info
         primary = d == main
-        out.append({"id": d, "label": f"Monitor {len(out) + 1}{' (principal)' if primary else ''} · {shape[0]}×{shape[1]}",
+        out.append({"id": d, "label": t("monitor_label", n=len(out) + 1, main=t("main_display") if primary else "",
+                                       w=shape[0], h=shape[1]),
                     "hz": hz, "rates": sorted(found), "primary": primary})
         if arr:
             _cf.CFRelease(arr)
@@ -371,7 +372,7 @@ def _applications_games():
             cat = str(info.get("LSApplicationCategoryType", "")).lower()
             if "games" in cat:
                 name = info.get("CFBundleDisplayName") or info.get("CFBundleName") or os.path.basename(app)[:-4]
-                out.append((name, "Aplicações", app))
+                out.append((name, t("applications"), app))
     return out
 
 
