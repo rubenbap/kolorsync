@@ -3,17 +3,19 @@ import sys
 import tkinter as tk
 from tkinter import messagebox, filedialog
 
+from kolorsync_common import t
+
 try:
     import customtkinter as ctk
 except ImportError:
-    sys.exit("Falta o CustomTkinter. Instala com:  pip install customtkinter pillow")
+    sys.exit(t("missing_ctk"))
 
 if sys.platform == "win32":
     from platform_win import *
 elif sys.platform == "darwin":
     from platform_mac import *
 else:
-    sys.exit("O Kolorsync funciona em Windows e macOS.")
+    sys.exit(t("unsupported_os"))
 
 import colorsys
 
@@ -201,23 +203,23 @@ class GlowSlider(tk.Canvas):
 
 
 GROUPS = [
-    ("Imagem", [("gamma", "Gama", 0.3, 2.8, 0.01),
-                ("brightness", "Brilho", -0.5, 0.5, 0.01),
-                ("contrast", "Contraste", 0.5, 1.5, 0.01)]),
-    ("Cor", [("red", "Vermelho", 0.5, 1.5, 0.01),
-             ("green", "Verde", 0.5, 1.5, 0.01),
-             ("blue", "Azul", 0.5, 1.5, 0.01),
-             ("vibrance", "Saturação", 50, 100, 1)]),
+    (t("group_image"), [("gamma", t("gamma"), 0.3, 2.8, 0.01),
+                        ("brightness", t("brightness"), -0.5, 0.5, 0.01),
+                        ("contrast", t("contrast"), 0.5, 1.5, 0.01)]),
+    (t("group_color"), [("red", t("red"), 0.5, 1.5, 0.01),
+                        ("green", t("green"), 0.5, 1.5, 0.01),
+                        ("blue", t("blue"), 0.5, 1.5, 0.01),
+                        ("vibrance", t("vibrance"), 50, 100, 1)]),
 ]
 STEPS = {k: s for _, rows in GROUPS for k, _l, _a, _b, s in rows}
 
 PRESETS = {
-    "Padrão": {},
-    "Vívido": {"contrast": 1.12, "vibrance": 80, "gamma": 1.05},
-    "Visibilidade": {"gamma": 1.5, "brightness": 0.04, "contrast": 1.05, "vibrance": 70},
-    "Cinema": {"gamma": 0.92, "contrast": 1.15, "red": 1.04, "blue": 0.94, "vibrance": 55},
-    "Noite": {"gamma": 0.95, "brightness": -0.05, "blue": 0.8, "green": 0.92},
-    "Competitivo": {"gamma": 1.35, "contrast": 1.1, "vibrance": 100},
+    "default": {},
+    "vivid": {"contrast": 1.12, "vibrance": 80, "gamma": 1.05},
+    "visibility": {"gamma": 1.5, "brightness": 0.04, "contrast": 1.05, "vibrance": 70},
+    "cinema": {"gamma": 0.92, "contrast": 1.15, "red": 1.04, "blue": 0.94, "vibrance": 55},
+    "night": {"gamma": 0.95, "brightness": -0.05, "blue": 0.8, "green": 0.92},
+    "competitive": {"gamma": 1.35, "contrast": 1.1, "vibrance": 100},
 }
 
 
@@ -288,13 +290,13 @@ class App(ctk.CTk):
         txt = ctk.CTkFrame(logo, fg_color="transparent")
         txt.pack(side="left", padx=12)
         ctk.CTkLabel(txt, text="Kolorsync", font=(FONT, 20, "bold"), text_color=C["text"]).pack(anchor="w")
-        ctk.CTkLabel(txt, text="Cor por jogo", font=(FONT, 12), text_color=C["muted"]).pack(anchor="w")
+        ctk.CTkLabel(txt, text=t("tagline"), font=(FONT, 12), text_color=C["muted"]).pack(anchor="w")
 
-        ctk.CTkButton(sb, text="＋  Adicionar jogo", height=42, corner_radius=12, font=(FONT, 14, "bold"),
+        ctk.CTkButton(sb, text=t("add_game"), height=42, corner_radius=12, font=(FONT, 14, "bold"),
                       fg_color=C["accent"], hover_color=C["accent_h"],
                       command=self.open_add_dialog).grid(row=1, column=0, sticky="ew", padx=20, pady=(22, 14))
 
-        ctk.CTkLabel(sb, text="OS TEUS JOGOS", font=(FONT, 11, "bold"), text_color=C["muted"]
+        ctk.CTkLabel(sb, text=t("your_games"), font=(FONT, 11, "bold"), text_color=C["muted"]
                      ).grid(row=2, column=0, sticky="w", padx=24, pady=(4, 6))
         self.list_frame = ctk.CTkScrollableFrame(sb, fg_color="transparent", corner_radius=0)
         self.list_frame.grid(row=3, column=0, sticky="nsew", padx=10)
@@ -307,25 +309,34 @@ class App(ctk.CTk):
         self.autostart = tk.BooleanVar(value=autostart_get())
         self.notify = tk.BooleanVar(value=self.cfg["notify"])
         packaged = is_packaged()
-        switches = [("Pausar Kolorsync", self.paused, self.on_pause),
-                    ("Notificações", self.notify, self.on_notify)]
+        switches = [(t("pause"), self.paused, self.on_pause),
+                    (t("notifications"), self.notify, self.on_notify)]
         if not packaged:
-            switches.append((f"Iniciar com o {PLATFORM_NAME}", self.autostart, self.on_autostart))
+            switches.append((t("start_with", os=PLATFORM_NAME), self.autostart, self.on_autostart))
         for text, var, cmd in switches:
             ctk.CTkSwitch(bottom, text=text, variable=var, command=cmd, font=(FONT, 13),
                           progress_color=C["accent"], text_color=C["text"]
                           ).pack(anchor="w", padx=16, pady=8)
         if packaged:
-            ctk.CTkButton(bottom, text=f"Iniciar com o {PLATFORM_NAME}…", height=30, corner_radius=8,
+            ctk.CTkButton(bottom, text=t("start_with", os=PLATFORM_NAME) + "…", height=30, corner_radius=8,
                           fg_color=C["card2"], hover_color=C["line"], text_color=C["text"], font=(FONT, 12),
-                          command=open_startup_settings).pack(fill="x", padx=16, pady=(4, 12))
+                          command=open_startup_settings).pack(fill="x", padx=16, pady=(4, 4))
+        lang_row = ctk.CTkFrame(bottom, fg_color="transparent")
+        lang_row.pack(fill="x", padx=16, pady=(4, 12))
+        ctk.CTkLabel(lang_row, text=t("language"), font=(FONT, 13), text_color=C["text"]).pack(side="left")
+        self._lang_labels = {"auto": t("lang_auto"), "pt": "PT", "en": "EN"}
+        self.lang_var = tk.StringVar(value=self._lang_labels[self.cfg["language"]])
+        ctk.CTkSegmentedButton(lang_row, values=list(self._lang_labels.values()), variable=self.lang_var,
+                               height=28, font=(FONT, 12), selected_color=C["accent"],
+                               selected_hover_color=C["accent_h"], unselected_color=C["card2"],
+                               unselected_hover_color=C["line"], command=self.on_language).pack(side="right")
 
     def _build_monitor_card(self, sb):
         card = ctk.CTkFrame(sb, fg_color=C["card"], corner_radius=14)
         card.grid(row=4, column=0, sticky="ew", padx=16, pady=(8, 0))
         top = ctk.CTkFrame(card, fg_color="transparent")
         top.pack(fill="x", padx=16, pady=(12, 4))
-        ctk.CTkLabel(top, text="Monitor", font=(FONT, 13, "bold"), text_color=C["text"]).pack(side="left")
+        ctk.CTkLabel(top, text=t("monitor"), font=(FONT, 13, "bold"), text_color=C["text"]).pack(side="left")
         self.hz_lbl = ctk.CTkLabel(top, text="— Hz", font=(FONT, 18, "bold"), text_color=C["accent"])
         self.hz_lbl.pack(side="right")
         self.mon_var = tk.StringVar()
@@ -358,8 +369,8 @@ class App(ctk.CTk):
         self.monitors = mons
         if not mons:
             self.hz_lbl.configure(text="— Hz")
-            self.rate_menu.configure(values=["Indisponível"], state="disabled")
-            self.rate_var.set("Indisponível")
+            self.rate_menu.configure(values=[t("unavailable")], state="disabled")
+            self.rate_var.set(t("unavailable"))
             return
         if rebuild or changed:
             labels = [m["label"] for m in mons]
@@ -394,7 +405,7 @@ class App(ctk.CTk):
         except Exception:
             ok = False
         if not ok:
-            messagebox.showerror(APP_NAME, f"O monitor não aceitou {new_hz} Hz.")
+            messagebox.showerror(APP_NAME, t("hz_refused", hz=new_hz))
             self._refresh_monitor()
             return
         self._confirm_hz(m, old_hz, new_hz)
@@ -402,12 +413,12 @@ class App(ctk.CTk):
     def _confirm_hz(self, monitor, old_hz, new_hz):
         self._confirming_hz = True
         dlg = ctk.CTkToplevel(self, fg_color=C["bg"])
-        dlg.title("Manter estes Hz?")
+        dlg.title(t("hz_keep_title"))
         dlg.geometry("380x190")
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.after(100, dlg.grab_set)
-        ctk.CTkLabel(dlg, text=f"Monitor a {new_hz} Hz", font=(FONT, 18, "bold"), text_color=C["text"]
+        ctk.CTkLabel(dlg, text=t("hz_now", hz=new_hz), font=(FONT, 18, "bold"), text_color=C["text"]
                      ).pack(pady=(22, 4))
         info = ctk.CTkLabel(dlg, text="", font=(FONT, 12), text_color=C["muted"])
         info.pack()
@@ -435,14 +446,14 @@ class App(ctk.CTk):
             if state["left"] <= 0:
                 finish(False)
                 return
-            info.configure(text=f"Volta a {old_hz} Hz dentro de {state['left']} s se não confirmares.")
+            info.configure(text=t("hz_countdown", hz=old_hz, s=state['left']))
             state["left"] -= 1
             dlg.after(1000, countdown)
 
-        ctk.CTkButton(row, text="Manter", width=130, height=38, corner_radius=10, fg_color=C["accent"],
+        ctk.CTkButton(row, text=t("keep"), width=130, height=38, corner_radius=10, fg_color=C["accent"],
                       hover_color=C["accent_h"], font=(FONT, 13, "bold"),
                       command=lambda: finish(True)).pack(side="left", padx=6)
-        ctk.CTkButton(row, text=f"Voltar a {old_hz} Hz", width=130, height=38, corner_radius=10,
+        ctk.CTkButton(row, text=t("revert_to", hz=old_hz), width=130, height=38, corner_radius=10,
                       fg_color=C["card2"], hover_color=C["line"], font=(FONT, 13),
                       command=lambda: finish(False)).pack(side="left", padx=6)
         dlg.protocol("WM_DELETE_WINDOW", lambda: finish(False))
@@ -458,7 +469,7 @@ class App(ctk.CTk):
         ctk.CTkFrame(self.list_frame, height=1, fg_color=C["line"]).pack(fill="x", padx=12, pady=8)
         order = [DESKTOP] + games
         if not games:
-            ctk.CTkLabel(self.list_frame, text="Ainda não tens jogos.\nCarrega em «Adicionar jogo».",
+            ctk.CTkLabel(self.list_frame, text=t("no_games"),
                          font=(FONT, 12), text_color=C["muted"], justify="left").pack(anchor="w", padx=12, pady=8)
         for exe in games:
             self._list_item(exe)
@@ -481,9 +492,9 @@ class App(ctk.CTk):
         letter.pack(expand=True)
         txt = ctk.CTkFrame(item, fg_color="transparent")
         txt.pack(side="left", fill="x", expand=True)
-        name = ctk.CTkLabel(txt, text=p["name"] or exe, font=(FONT, 13, "bold"), text_color=C["text"], anchor="w")
+        name = ctk.CTkLabel(txt, text=t("desktop") if exe == DESKTOP else (p["name"] or exe), font=(FONT, 13, "bold"), text_color=C["text"], anchor="w")
         name.pack(anchor="w")
-        sub = ctk.CTkLabel(txt, text="Fora dos jogos" if exe == DESKTOP else exe, font=(FONT, 11), text_color=C["muted"], anchor="w")
+        sub = ctk.CTkLabel(txt, text=t("outside_games") if exe == DESKTOP else exe, font=(FONT, 11), text_color=C["muted"], anchor="w")
         sub.pack(anchor="w")
         state = ctk.CTkLabel(item, text="●", font=(FONT, 12),
                              text_color=C["ok"] if p["enabled"] else C["line"])
@@ -499,7 +510,7 @@ class App(ctk.CTk):
             badge.configure(fg_color=C["accent"] if sel else C["card2"])
             live = exe == self.active
             p = self.cfg["profiles"][exe]
-            state.configure(text="● ao vivo" if live else "●",
+            state.configure(text=t("live") if live else "●",
                             text_color=C["ok"] if p["enabled"] else C["line"])
 
     def _build_main(self):
@@ -511,12 +522,11 @@ class App(ctk.CTk):
 
         self.empty = ctk.CTkFrame(main, fg_color=C["card"], corner_radius=20)
         ctk.CTkLabel(self.empty, text="", image=self.brand(96)).pack(pady=(70, 10))
-        ctk.CTkLabel(self.empty, text="Cria o teu primeiro perfil", font=(FONT, 22, "bold"),
+        ctk.CTkLabel(self.empty, text=t("empty_title"), font=(FONT, 22, "bold"),
                      text_color=C["text"]).pack()
-        ctk.CTkLabel(self.empty, text="Escolhe um jogo e afina a cor só para ele.\n"
-                     "Quando sais do jogo, o ecrã volta ao normal.",
+        ctk.CTkLabel(self.empty, text=t("empty_text"),
                      font=(FONT, 13), text_color=C["muted"]).pack(pady=8)
-        ctk.CTkButton(self.empty, text="＋  Adicionar jogo", height=42, corner_radius=12,
+        ctk.CTkButton(self.empty, text=t("add_game"), height=42, corner_radius=12,
                       fg_color=C["accent"], hover_color=C["accent_h"], font=(FONT, 14, "bold"),
                       command=self.open_add_dialog).pack(pady=16)
 
@@ -541,9 +551,9 @@ class App(ctk.CTk):
         right = ctk.CTkFrame(self.header, fg_color="transparent")
         right.grid(row=0, column=1, sticky="e")
         self.enabled = tk.BooleanVar()
-        ctk.CTkSwitch(right, text="Perfil ativo", variable=self.enabled, font=(FONT, 13),
+        ctk.CTkSwitch(right, text=t("profile_active"), variable=self.enabled, font=(FONT, 13),
                       progress_color=C["ok"], command=self.mark_dirty).pack(side="left", padx=12)
-        self.remove_btn = ctk.CTkButton(right, text="Remover", width=90, height=34, corner_radius=10,
+        self.remove_btn = ctk.CTkButton(right, text=t("remove"), width=90, height=34, corner_radius=10,
                                         fg_color="transparent", border_width=1, border_color=C["line"],
                                         text_color=C["bad"], hover_color=C["card"],
                                         command=self.remove_profile)
@@ -561,22 +571,22 @@ class App(ctk.CTk):
             for key, label, lo, hi, step in rows:
                 self._slider_row(card, key, label, lo, hi, step)
 
-        prev = self._card(self.body, "Pré-visualização")
+        prev = self._card(self.body, t("preview"))
         prev.grid(row=0, column=1, sticky="nsew", pady=(0, 14))
         self.canvas = tk.Canvas(prev, height=150, bg=C["card"], highlightthickness=0)
         self.canvas.pack(fill="x", padx=18, pady=(4, 6))
         self._prev_w, self._prev_job = None, None
         self.canvas.bind("<Configure>", self._on_preview_resize)
         self.preview = tk.BooleanVar()
-        ctk.CTkSwitch(prev, text="Testar no ecrã agora", variable=self.preview, font=(FONT, 13),
+        ctk.CTkSwitch(prev, text=t("test_now"), variable=self.preview, font=(FONT, 13),
                       progress_color=C["accent"], command=self.on_preview).pack(anchor="w", padx=18, pady=(4, 16))
 
-        pre = self._card(self.body, "Predefinições")
+        pre = self._card(self.body, t("presets"))
         pre.grid(row=1, column=1, sticky="nsew", pady=(0, 14))
         grid = ctk.CTkFrame(pre, fg_color="transparent")
         grid.pack(fill="x", padx=14, pady=(0, 14))
         for i, name in enumerate(PRESETS):
-            ctk.CTkButton(grid, text=name, height=36, corner_radius=10, fg_color=C["card2"],
+            ctk.CTkButton(grid, text=t("preset_" + name), height=36, corner_radius=10, fg_color=C["card2"],
                           hover_color=C["line"], text_color=C["text"], font=(FONT, 13),
                           command=lambda n=name: self.apply_preset(n)
                           ).grid(row=i // 2, column=i % 2, sticky="ew", padx=4, pady=4)
@@ -589,12 +599,12 @@ class App(ctk.CTk):
         self.status = ctk.CTkLabel(self.footer, text="", font=(FONT, 13), text_color=C["text"], anchor="w")
         self.status.grid(row=0, column=1, sticky="w")
         self.nv_lbl = ctk.CTkLabel(self.footer, font=(FONT, 12), text_color=C["muted"],
-                                   text=f"Saturação: {self.nv.vendor} ✓" if self.nv.ok else SATURATION_UNAVAILABLE)
+                                   text=t("saturation_ok", vendor=self.nv.vendor) if self.nv.ok else SATURATION_UNAVAILABLE)
         self.nv_lbl.grid(row=0, column=2, padx=10)
-        self.reset_btn = ctk.CTkButton(self.footer, text="Repor", width=80, height=36, corner_radius=10,
+        self.reset_btn = ctk.CTkButton(self.footer, text=t("reset"), width=80, height=36, corner_radius=10,
                                        fg_color=C["card2"], hover_color=C["line"], command=self.reset_values)
         self.reset_btn.grid(row=0, column=3, padx=4)
-        self.save_btn = ctk.CTkButton(self.footer, text="Guardado", width=120, height=36, corner_radius=10,
+        self.save_btn = ctk.CTkButton(self.footer, text=t("saved"), width=120, height=36, corner_radius=10,
                                       fg_color=C["accent"], hover_color=C["accent_h"],
                                       font=(FONT, 13, "bold"), command=self.save)
         self.save_btn.grid(row=0, column=4, padx=(4, 12))
@@ -602,8 +612,7 @@ class App(ctk.CTk):
         if not gamma_range_unlocked():
             self.tip = ctk.CTkLabel(main, font=(FONT, 11), text_color=C["warn"], justify="left", anchor="w",
                                     wraplength=640,
-                                    text="Dica: o Windows limita valores extremos de gama. "
-                                         "Vê a secção Limitações do README para os desbloquear.")
+                                    text=t("tip_gamma"))
         else:
             self.tip = None
 
@@ -632,7 +641,7 @@ class App(ctk.CTk):
         if exe == self.selected:
             return
         if self.dirty and not messagebox.askyesno(
-                APP_NAME, "Tens alterações por guardar neste perfil. Mudar mesmo assim?"):
+                APP_NAME, t("unsaved_switch")):
             return
         self.load_profile(exe)
 
@@ -657,9 +666,9 @@ class App(ctk.CTk):
         p = self.cfg["profiles"][exe]
         self.vals = {k: p[k] for k in DEFAULT_PROFILE}
         desk = exe == DESKTOP
-        self.name_var.set(p["name"])
+        self.name_var.set(t("desktop") if desk else p["name"])
         self.name_entry.configure(state="disabled" if desk else "normal")
-        self.exe_lbl.configure(text="Aplicado quando não estás num jogo com perfil" if desk else exe)
+        self.exe_lbl.configure(text=t("applied_when") if desk else exe)
         img = None if desk else self.icon_for(exe, 40)
         self.head_icon.configure(image=img, text="" if img else ("🖥" if desk else (p["name"] or exe)[:1].upper()))
         if desk:
@@ -723,7 +732,7 @@ class App(ctk.CTk):
     def _add(self, exe, path=None, name=None, refresh=True):
         exe = exe.lower()
         if exe == DESKTOP or exe in self.SELF_NAMES or exe == os.path.basename(sys.executable).lower():
-            messagebox.showinfo(APP_NAME, "Essa é a própria app — escolhe a janela do jogo.")
+            messagebox.showinfo(APP_NAME, t("self_app"))
             return
         if exe not in self.cfg["profiles"]:
             self.cfg["profiles"][exe] = dict(DEFAULT_PROFILE, name=name or os.path.splitext(exe)[0].title())
@@ -735,7 +744,7 @@ class App(ctk.CTk):
             self._refresh_list(select=exe)
 
     def remove_profile(self):
-        if self.selected and self.selected != DESKTOP and messagebox.askyesno(APP_NAME, f"Remover o perfil de {self.selected}?"):
+        if self.selected and self.selected != DESKTOP and messagebox.askyesno(APP_NAME, t("remove_confirm", exe=self.selected)):
             exe = self.selected
             del self.cfg["profiles"][exe]
             self._save_cfg()
@@ -746,13 +755,13 @@ class App(ctk.CTk):
 
     def open_scan_dialog(self):
         dlg = ctk.CTkToplevel(self, fg_color=C["bg"])
-        dlg.title("Jogos instalados")
+        dlg.title(t("installed_games"))
         dlg.geometry("560x620")
         dlg.transient(self)
         dlg.after(100, dlg.grab_set)
-        ctk.CTkLabel(dlg, text="Jogos instalados", font=(FONT, 20, "bold"), text_color=C["text"]
+        ctk.CTkLabel(dlg, text=t("installed_games"), font=(FONT, 20, "bold"), text_color=C["text"]
                      ).pack(anchor="w", padx=22, pady=(20, 2))
-        info = ctk.CTkLabel(dlg, text=f"A procurar em {SCAN_SOURCES}…", font=(FONT, 12),
+        info = ctk.CTkLabel(dlg, text=t("searching", src=SCAN_SOURCES), font=(FONT, 12),
                             text_color=C["muted"])
         info.pack(anchor="w", padx=22)
         lst = ctk.CTkScrollableFrame(dlg, fg_color=C["card"], corner_radius=14)
@@ -760,7 +769,7 @@ class App(ctk.CTk):
         spinner = ctk.CTkProgressBar(lst, mode="indeterminate", progress_color=C["accent"])
         spinner.pack(fill="x", padx=20, pady=40)
         spinner.start()
-        btn = ctk.CTkButton(dlg, text="Adicionar selecionados", height=42, corner_radius=12,
+        btn = ctk.CTkButton(dlg, text=t("add_selected"), height=42, corner_radius=12,
                             fg_color=C["accent"], hover_color=C["accent_h"], font=(FONT, 14, "bold"),
                             state="disabled")
         btn.pack(fill="x", padx=20, pady=(0, 20))
@@ -788,8 +797,7 @@ class App(ctk.CTk):
                 return
             spinner.destroy()
             games = result["games"]
-            info.configure(text=f"Encontrei {len(games)} jogos. Escolhe os que queres adicionar."
-                           if games else "Não encontrei jogos. Usa «Adicionar jogo» para os juntar à mão.")
+            info.configure(text=t("found_games", n=len(games)) if games else t("no_games_found"))
             checks = []
             for name, store, path in games:
                 exe = os.path.basename(path).lower()
@@ -804,14 +812,14 @@ class App(ctk.CTk):
                 ctk.CTkLabel(row, text="" if pil else name[:1], width=32, height=32, corner_radius=8,
                              fg_color=C["card2"], image=ctk.CTkImage(pil, size=(28, 28)) if pil else None
                              ).pack(side="left", padx=(4, 10))
-                t = ctk.CTkFrame(row, fg_color="transparent")
-                t.pack(side="left", fill="x", expand=True)
-                ctk.CTkLabel(t, text=name, font=(FONT, 13, "bold"), text_color=C["text"], anchor="w").pack(anchor="w")
-                ctk.CTkLabel(t, text=f"{store} · {os.path.basename(path)}", font=(FONT, 11),
+                col = ctk.CTkFrame(row, fg_color="transparent")
+                col.pack(side="left", fill="x", expand=True)
+                ctk.CTkLabel(col, text=name, font=(FONT, 13, "bold"), text_color=C["text"], anchor="w").pack(anchor="w")
+                ctk.CTkLabel(col, text=f"{store} · {os.path.basename(path)}", font=(FONT, 11),
                              text_color=C["muted"], anchor="w").pack(anchor="w")
                 if have:
                     cb.configure(state="disabled")
-                    ctk.CTkLabel(row, text="já adicionado", font=(FONT, 11), text_color=C["ok"]).pack(side="right")
+                    ctk.CTkLabel(row, text=t("already_added"), font=(FONT, 11), text_color=C["ok"]).pack(side="right")
                 else:
                     checks.append((var, name, path))
 
@@ -829,14 +837,14 @@ class App(ctk.CTk):
 
     def open_add_dialog(self):
         dlg = ctk.CTkToplevel(self, fg_color=C["bg"])
-        dlg.title("Adicionar jogo")
+        dlg.title(t("add_game_title"))
         dlg.geometry("520x560")
         dlg.transient(self)
         dlg.after(100, dlg.grab_set)
 
-        ctk.CTkLabel(dlg, text="Adicionar jogo", font=(FONT, 20, "bold"), text_color=C["text"]
+        ctk.CTkLabel(dlg, text=t("add_game_title"), font=(FONT, 20, "bold"), text_color=C["text"]
                      ).pack(anchor="w", padx=22, pady=(20, 2))
-        ctk.CTkLabel(dlg, text="Abre o jogo e escolhe-o na lista, ou usa uma das opções abaixo.",
+        ctk.CTkLabel(dlg, text=t("add_game_hint"),
                      font=(FONT, 12), text_color=C["muted"]).pack(anchor="w", padx=22)
 
         lst = ctk.CTkScrollableFrame(dlg, fg_color=C["card"], corner_radius=14)
@@ -855,24 +863,24 @@ class App(ctk.CTk):
                               font=(FONT, 12), command=lambda x=exe, pth=path: (dlg.destroy(), self._add(x, pth)))
             b.pack(fill="x", pady=2)
 
-        ctk.CTkButton(dlg, text=f"🔍  Detetar jogos instalados ({SCAN_SOURCES})", height=40,
+        ctk.CTkButton(dlg, text=t("detect_installed", src=SCAN_SOURCES), height=40,
                       corner_radius=12, fg_color=C["card2"], hover_color=C["line"], font=(FONT, 13),
                       command=lambda: (dlg.destroy(), self.open_scan_dialog())
                       ).pack(fill="x", padx=20, pady=(0, 8))
         row = ctk.CTkFrame(dlg, fg_color="transparent")
         row.pack(fill="x", padx=20, pady=(0, 20))
         row.grid_columnconfigure((0, 1), weight=1)
-        ctk.CTkButton(row, text="⏱  Detetar em 5 s", height=40, corner_radius=12, fg_color=C["accent"],
+        ctk.CTkButton(row, text=t("detect_5s"), height=40, corner_radius=12, fg_color=C["accent"],
                       hover_color=C["accent_h"], font=(FONT, 13, "bold"),
                       command=lambda: (dlg.destroy(), self.detect(5))).grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        ctk.CTkButton(row, text=f"📁  Procurar {APP_FILE_LABEL}", height=40, corner_radius=12, fg_color=C["card2"],
+        ctk.CTkButton(row, text=t("browse_for", label=APP_FILE_LABEL), height=40, corner_radius=12, fg_color=C["card2"],
                       hover_color=C["line"], font=(FONT, 13),
                       command=lambda: (dlg.destroy(), self.browse())).grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
     def detect(self, remaining):
         if remaining > 0:
             self.detecting = True
-            self.status.configure(text=f"Muda para o jogo… a detetar em {remaining} s")
+            self.status.configure(text=t("detecting", s=remaining))
             self.status_dot.configure(text_color=C["warn"])
             self.after(1000, lambda: self.detect(remaining - 1))
             return
@@ -884,7 +892,7 @@ class App(ctk.CTk):
             self._add(os.path.basename(path), path)
 
     def browse(self):
-        path = filedialog.askopenfilename(title="Escolher o jogo", filetypes=APP_FILETYPES)
+        path = filedialog.askopenfilename(title=t("choose_game"), filetypes=APP_FILETYPES)
         if path:
             self._add(os.path.basename(path), path)
 
@@ -901,7 +909,7 @@ class App(ctk.CTk):
 
     def set_dirty(self, d):
         self.dirty = d
-        self.save_btn.configure(text="Guardar" if d else "✓ Guardado",
+        self.save_btn.configure(text=t("save") if d else t("saved"),
                                 fg_color=C["accent"] if d else C["card2"])
 
     def apply_preset(self, name):
@@ -911,7 +919,7 @@ class App(ctk.CTk):
         self.mark_dirty()
 
     def reset_values(self):
-        self.apply_preset("Padrão")
+        self.apply_preset("default")
 
     def save(self):
         if not self.selected:
@@ -932,7 +940,7 @@ class App(ctk.CTk):
     def _save_cfg(self):
         if save_config(self.cfg):
             return True
-        messagebox.showerror(APP_NAME, "Não foi possível guardar as definições (disco cheio ou sem permissão).")
+        messagebox.showerror(APP_NAME, t("save_failed"))
         return False
 
     def on_pause(self):
@@ -948,7 +956,17 @@ class App(ctk.CTk):
         self.cfg["notify"] = self.notify.get()
         self._save_cfg()
         if self.notify.get():
-            self.toast("Notificações ligadas", "Vais ver um aviso quando um perfil for ativado", None)
+            self.toast(t("notif_on"), t("notif_on_sub"), None)
+
+    def on_language(self, label):
+        choice = next(k for k, v in self._lang_labels.items() if v == label)
+        if choice == self.cfg["language"]:
+            return
+        self.cfg["language"] = choice
+        self._save_cfg()
+        new = system_language() if choice == "auto" else choice
+        if new != LANG:
+            messagebox.showinfo(APP_NAME, STRINGS["lang_restart"][0 if new == "pt" else 1])
 
     def toast(self, title, subtitle, exe):
         try:
@@ -1000,7 +1018,7 @@ class App(ctk.CTk):
         try:
             autostart_set(self.autostart.get())
         except OSError as e:
-            messagebox.showerror(APP_NAME, f"Não foi possível alterar o arranque: {e}")
+            messagebox.showerror(APP_NAME, t("autostart_failed", err=e))
 
     def _on_preview_resize(self, e):
         if e.width == self._prev_w:
@@ -1018,8 +1036,8 @@ class App(ctk.CTk):
         p = self.vals
         n = 48
         bw = w / n
-        rows = [("Original", lambda x: (x, x, x), False),
-                ("Com perfil", lambda x: (x, x, x), True),
+        rows = [(t("original"), lambda x: (x, x, x), False),
+                (t("with_profile"), lambda x: (x, x, x), True),
                 ("", lambda x: colorsys.hsv_to_rgb(x, 0.85, 0.9), False),
                 ("", lambda x: colorsys.hsv_to_rgb(x, 0.85, 0.9), True)]
         y = 0
@@ -1056,10 +1074,10 @@ class App(ctk.CTk):
             if getattr(self, "detecting", False):
                 pass
             elif self.paused.get():
-                self.status.configure(text="Pausado — o ecrã está com as cores normais")
+                self.status.configure(text=t("paused_status"))
                 self.status_dot.configure(text_color=C["muted"])
             elif self.previewing:
-                self.status.configure(text="A testar o perfil no ecrã")
+                self.status.configure(text=t("testing_status"))
                 self.status_dot.configure(text_color=C["accent"])
             else:
                 exe = foreground_exe()
@@ -1079,21 +1097,21 @@ class App(ctk.CTk):
                         self.apply_profile(values)
                         self.active = target
                         if target != DESKTOP and self.notify.get():
-                            self.toast(f"{profiles[target]['name'] or target}", "Perfil de cor ativado", target)
+                            self.toast(f"{profiles[target]['name'] or target}", t("profile_on_toast"), target)
                     else:
                         self.deactivate()
                     self._highlight()
                 if target and not getattr(self, "gamma_ok", True):
-                    self.status.configure(text="O Windows recusou valores tão extremos — ver a dica em baixo")
+                    self.status.configure(text=t("gamma_refused"))
                     self.status_dot.configure(text_color=C["warn"])
                 elif target == DESKTOP:
-                    self.status.configure(text="A aplicar: Ambiente de trabalho")
+                    self.status.configure(text=t("applying", name=t("desktop")))
                     self.status_dot.configure(text_color=C["accent"])
                 elif target:
-                    self.status.configure(text=f"A aplicar: {prof['name'] or exe}")
+                    self.status.configure(text=t("applying", name=prof['name'] or exe))
                     self.status_dot.configure(text_color=C["ok"])
                 else:
-                    self.status.configure(text=f"À espera de um jogo · em foco: {exe or '—'}")
+                    self.status.configure(text=t("waiting", exe=exe or '—'))
                     self.status_dot.configure(text_color=C["muted"])
         finally:
             self.after(700, self.tick)
@@ -1109,7 +1127,7 @@ class App(ctk.CTk):
             pass
 
     def on_close(self):
-        if self.dirty and not messagebox.askyesno(APP_NAME, "Tens alterações por guardar. Sair mesmo assim?"):
+        if self.dirty and not messagebox.askyesno(APP_NAME, t("unsaved_quit")):
             return
         self.cleanup()
         self.destroy()
@@ -1119,7 +1137,7 @@ def main():
     if not acquire_single_instance():
         root = tk.Tk()
         root.withdraw()
-        messagebox.showinfo(APP_NAME, "O Kolorsync já está aberto.")
+        messagebox.showinfo(APP_NAME, t("already_open"))
         root.destroy()
         return
     app = App(start_minimized="--minimized" in sys.argv)
