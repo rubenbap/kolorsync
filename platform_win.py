@@ -18,7 +18,7 @@ SYSTEM32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
 def _system_dll(name):
     path = os.path.join(SYSTEM32, name)
     if not os.path.isfile(path):
-        raise OSError(f"{name} não encontrada")
+        raise OSError(f"{name} not found")
     return ctypes.CDLL(path)
 
 
@@ -295,7 +295,8 @@ def list_monitors():
                                                                      cur.dmBitsPerPel) and dm.dmDisplayFrequency > 1:
                 rates.add(int(dm.dmDisplayFrequency))
         primary = bool(dd.StateFlags & 0x4)
-        label = f"Monitor {len(out) + 1}{' (principal)' if primary else ''} · {cur.dmPelsWidth}×{cur.dmPelsHeight}"
+        label = t("monitor_label", n=len(out) + 1, main=t("main_display") if primary else "",
+                  w=cur.dmPelsWidth, h=cur.dmPelsHeight)
         out.append({"id": dd.DeviceName, "label": label, "hz": int(cur.dmDisplayFrequency),
                     "rates": sorted(rates), "primary": primary})
     out.sort(key=lambda m: not m["primary"])
@@ -333,7 +334,7 @@ class NvidiaVibrance:
             def fn(addr, *args):
                 ptr = qi(addr)
                 if not ptr:
-                    raise OSError("NvAPI função em falta")
+                    raise OSError("NvAPI function missing")
                 return ctypes.CFUNCTYPE(ctypes.c_int, *args)(ptr)
 
             init = fn(0x0150E828)
@@ -778,7 +779,7 @@ def set_window_icon(root):
         pass
 
 
-SCAN_SOURCES = "Steam, Epic, GOG, Riot"
+SCAN_SOURCES = t("scan_win")
 APP_FILE_LABEL = ".exe"
-APP_FILETYPES = [("Executáveis", "*.exe")]
-SATURATION_UNAVAILABLE = "Saturação: placa não suportada"
+APP_FILETYPES = [(t("executables"), "*.exe")]
+SATURATION_UNAVAILABLE = t("sat_no_gpu")
