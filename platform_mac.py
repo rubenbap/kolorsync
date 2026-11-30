@@ -296,6 +296,14 @@ def _launch_args():
     return [sys.executable, os.path.abspath(sys.argv[0]), "--minimized"]
 
 
+def is_packaged():
+    return False
+
+
+def open_startup_settings():
+    pass
+
+
 def autostart_get():
     return os.path.exists(_AGENT)
 
