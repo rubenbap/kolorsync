@@ -3,7 +3,7 @@ cd /d "%~dp0.."
 python -m pip install --upgrade -r requirements.txt || goto :erro
 python -m PyInstaller --noconfirm --noconsole --onefile --name Kolorsync ^
   --icon assets\kolorsync.ico ^
-  --add-data "assets;assets" ^
+  --add-data "assets;assets" --add-data "VERSION;." ^
   --collect-all customtkinter --exclude-module platform_mac ^
   Kolorsync.py || goto :erro
 echo.
