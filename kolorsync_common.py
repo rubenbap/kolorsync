@@ -28,9 +28,6 @@ DEFAULT_PROFILE = {
 
 ICON_DIR = os.path.join(CONFIG_DIR, "icons")
 
-LANG_CHOICES = ("auto", "pt", "en")
-
-
 def system_language():
     code = ""
     try:
@@ -51,17 +48,7 @@ def system_language():
     return "pt" if code.lower().startswith("pt") else "en"
 
 
-def _configured_language():
-    try:
-        with open(CONFIG_FILE, encoding="utf-8") as f:
-            value = json.load(f).get("language")
-        return value if value in LANG_CHOICES else "auto"
-    except Exception:
-        return "auto"
-
-
-LANGUAGE_SETTING = _configured_language()
-LANG = system_language() if LANGUAGE_SETTING == "auto" else LANGUAGE_SETTING
+LANG = os.environ.get("KOLORSYNC_LANG") if os.environ.get("KOLORSYNC_LANG") in ("pt", "en") else system_language()
 
 STRINGS = {
     "missing_ctk": ("Falta o CustomTkinter. Instala com:  pip install customtkinter pillow",
@@ -73,10 +60,6 @@ STRINGS = {
     "pause": ("Pausar Kolorsync", "Pause Kolorsync"),
     "notifications": ("Notificações", "Notifications"),
     "start_with": ("Iniciar com o {os}", "Start with {os}"),
-    "language": ("Idioma", "Language"),
-    "lang_auto": ("Auto", "Auto"),
-    "lang_restart": ("O idioma muda da próxima vez que abrires o Kolorsync.",
-                     "The language will change the next time you open Kolorsync."),
     "monitor": ("Monitor", "Display"),
     "monitor_label": ("Monitor {n}{main} · {w}×{h}", "Display {n}{main} · {w}×{h}"),
     "main_display": (" (principal)", " (main)"),
@@ -166,6 +149,37 @@ STRINGS = {
     "executables": ("Executáveis", "Executables"),
     "applications": ("Aplicações", "Applications"),
     "all_files": ("Todos", "All files"),
+    "version_line": ("Versão {v}", "Version {v}"),
+    "updates": ("Atualizações", "Updates"),
+    "update_available": ("Nova versão disponível", "New version available"),
+    "update_card_sub": ("Toca para ver as novidades.", "Tap to see what's new."),
+    "see_whats_new": ("Ver novidades", "See what's new"),
+    "installed_version": ("Versão instalada", "Installed version"),
+    "new_version": ("Nova versão", "New version"),
+    "latest_version": ("Versão mais recente", "Latest version"),
+    "whats_new": ("Novidades", "What's new"),
+    "no_notes": ("Vê as novidades na página da versão.", "See what's new on the release page."),
+    "all_versions": ("Ver todas as versões no GitHub", "See all versions on GitHub"),
+    "checking": ("A procurar atualizações…", "Checking for updates…"),
+    "check_failed": ("Não foi possível verificar agora. Tenta mais tarde.", "Couldn't check right now. Try again later."),
+    "check_now": ("Procurar agora", "Check now"),
+    "up_to_date": ("Estás na versão mais recente.", "You're on the latest version."),
+    "download_install": ("Transferir e instalar", "Download and install"),
+    "download_page": ("Abrir transferência", "Open download"),
+    "later": ("Mais tarde", "Later"),
+    "downloading": ("A transferir Kolorsync {v}…", "Downloading Kolorsync {v}…"),
+    "download_hint": ("Podes continuar a usar a app durante a transferência.", "You can keep using the app while it downloads."),
+    "download_failed": ("A transferência falhou. Tenta outra vez ou transfere pela página da versão.",
+                        "The download failed. Try again or get it from the release page."),
+    "ready_restart": ("Pronto. Reinicia para usar a {v}.", "Ready. Restart to use {v}."),
+    "restart_now": ("Reiniciar agora", "Restart now"),
+    "auto_check": ("Procurar atualizações ao abrir a app", "Check for updates when the app opens"),
+    "auto_check_sub": ("Só consulta o GitHub para saber se há versão nova. Não envia nenhum dado teu.",
+                       "It only asks GitHub whether there's a new version. None of your data is sent."),
+    "store_updates": ("Esta cópia foi instalada pela Microsoft Store, que trata das atualizações sozinha.",
+                      "This copy was installed from the Microsoft Store, which keeps it up to date."),
+    "open_store": ("Abrir na Microsoft Store", "Open in Microsoft Store"),
+    "close": ("Fechar", "Close"),
 }
 
 
@@ -240,11 +254,10 @@ def load_config():
     desk = raw.get(DESKTOP, {"enabled": False})
     profiles[DESKTOP] = _clean_profile(desk, t("desktop"))
     profiles[DESKTOP]["name"] = t("desktop")
-    language = cfg.get("language")
     return {"profiles": profiles,
             "paused": bool(cfg.get("paused", False)),
             "notify": bool(cfg.get("notify", True)),
-            "language": language if language in LANG_CHOICES else "auto"}
+            "check_updates": bool(cfg.get("check_updates", True))}
 
 
 def save_config(cfg):
