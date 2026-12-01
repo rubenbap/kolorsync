@@ -23,7 +23,7 @@ jobs:
       - name: Gerar ícone
         run: python scripts/make_icon.py
       - name: Verificar sintaxe
-        run: python -m py_compile Kolorsync.py kolorsync_common.py platform_win.py platform_mac.py
+        run: python -m py_compile Kolorsync.py kolorsync_common.py platform_win.py platform_mac.py kolorsync_update.py
       - name: Testar a interface (PT e EN)
         run: |
           python scripts/smoke_test.py pt
@@ -31,7 +31,7 @@ jobs:
       - name: Compilar
         run: >
           python -m PyInstaller --noconfirm --noconsole --onefile --name Kolorsync
-          --icon assets/kolorsync.ico --add-data "assets;assets"
+          --icon assets/kolorsync.ico --add-data "assets;assets" --add-data "VERSION;."
           --collect-all customtkinter --exclude-module platform_mac Kolorsync.py
       - uses: actions/upload-artifact@v4
         with:
@@ -52,7 +52,7 @@ jobs:
       - name: Compilar em pasta
         run: >
           python -m PyInstaller --noconfirm --noconsole --onedir --name Kolorsync
-          --icon assets/kolorsync.ico --add-data "assets;assets"
+          --icon assets/kolorsync.ico --add-data "assets;assets" --add-data "VERSION;."
           --collect-all customtkinter --exclude-module platform_mac Kolorsync.py
       - name: Criar pacote MSIX
         shell: pwsh
@@ -85,7 +85,7 @@ jobs:
       - name: Compilar
         run: >
           python -m PyInstaller --noconfirm --windowed --name Kolorsync
-          --icon assets/kolorsync.icns --add-data "assets:assets"
+          --icon assets/kolorsync.icns --add-data "assets:assets" --add-data "VERSION:."
           --osx-bundle-identifier com.kolorsync.app
           --collect-all customtkinter --exclude-module platform_win Kolorsync.py
       - name: Comprimir a app
@@ -105,6 +105,19 @@ jobs:
       - uses: actions/checkout@v4
       - id: v
         run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+      - name: Notas da versão (do CHANGELOG)
+        run: |
+          section() { awk -v v="## [$2]" 'index($0, v) == 1 {on=1; next} /^## \[/ {on=0} on' "$1"; }
+          {
+            echo "## Português"
+            section CHANGELOG.md "${{ steps.v.outputs.version }}"
+            if [ -f CHANGELOG.en.md ]; then
+              echo
+              echo "## English"
+              section CHANGELOG.en.md "${{ steps.v.outputs.version }}"
+            fi
+          } > notes.md
+          cat notes.md
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -112,7 +125,7 @@ jobs:
         with:
           tag_name: v${{ steps.v.outputs.version }}
           name: Kolorsync v${{ steps.v.outputs.version }}
-          generate_release_notes: true
+          body_path: notes.md
           files: |
             out/Kolorsync-Windows/Kolorsync.exe
             out/Kolorsync-macOS/Kolorsync-macOS.zip
