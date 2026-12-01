@@ -34,7 +34,8 @@
 - **Predefinições**: Vívido, Visibilidade, Cinema, Noite e Competitivo.
 - **Notificação discreta** quando um perfil é ativado.
 - **Hz do monitor**: vê e muda a taxa de atualização sem ir às definições do sistema, com confirmação automática (se o ecrã falhar, volta sozinho aos Hz anteriores em 15 s).
-- **Português e inglês**: segue a língua do sistema, ou escolhe-a no painel.
+- **Português e inglês**: segue automaticamente a língua do sistema.
+- **Atualizações na app**: avisa quando há versão nova e instala-a com um clique (na versão da Store, as atualizações chegam pela Store).
 - **Arranque com o sistema**, pausa rápida e instância única.
 
 ## Transferir
@@ -61,7 +62,7 @@ O FACEIT lista o VibranceGUI, que usa o mesmo método, como seguro.
 
 ## Privacidade
 
-- Não usa a internet e não recolhe dados.
+- Não recolhe dados ([política de privacidade](PRIVACY.md)). A única ligação à internet é a verificação de atualizações da versão do GitHub (pode ser desligada); a versão da Store não se liga à internet.
 - Não pede permissões de administrador.
 - Só escreve na pasta de definições
   (`%APPDATA%\Kolorsync` no Windows, `~/Library/Application Support/Kolorsync` no macOS)
