@@ -1,5 +1,14 @@
 # Alterações
 
+## [1.4.0] — 2026-12-01
+### Adicionado
+- Zona de atualizações: a app avisa quando há uma versão nova, mostra as novidades e instala-a com um clique (versão do GitHub).
+- A verificação automática pode ser desligada em Atualizações.
+- Na versão da Microsoft Store não há verificação própria: as atualizações chegam pela Store.
+
+### Alterado
+- O idioma segue sempre o do sistema; o seletor de idioma foi retirado.
+
 ## [1.3.1] — 2026-12-01
 ### Corrigido
 - Ícone nítido na barra de tarefas e na janela: desenho próprio para tamanhos pequenos e tamanho certo para a escala do ecrã (100%–200%).
