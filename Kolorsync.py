@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 
 from kolorsync_common import t
+import kolorsync_update as updater
 
 try:
     import customtkinter as ctk
@@ -18,6 +19,7 @@ else:
     sys.exit(t("unsupported_os"))
 
 import colorsys
+import webbrowser
 
 C = {
     "bg": "#0e0f13", "side": "#14161b", "card": "#1b1e25", "card2": "#22262f",
@@ -265,6 +267,11 @@ class App(ctk.CTk):
         self.vals = dict(DEFAULT_PROFILE)
         self.sliders = {}
         self.list_items = {}
+        self.packaged = is_packaged()
+        self.version = updater.current_version()
+        self.update_info = None
+        self.update_state = "idle"
+        self.update_file = None
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -276,6 +283,8 @@ class App(ctk.CTk):
         if start_minimized:
             self.iconify()
         self.after(300, self.tick)
+        if not self.packaged and self.cfg["check_updates"]:
+            self.after(4000, self.check_updates)
 
     def _build_sidebar(self):
         sb = ctk.CTkFrame(self, width=290, corner_radius=0, fg_color=C["side"])
@@ -303,12 +312,26 @@ class App(ctk.CTk):
 
         self._build_monitor_card(sb)
 
+        self.update_card = ctk.CTkFrame(sb, fg_color="#1d1830", corner_radius=14, border_width=1,
+                                        border_color=C["accent"])
+        head = ctk.CTkFrame(self.update_card, fg_color="transparent")
+        head.pack(fill="x", padx=14, pady=(12, 2))
+        ctk.CTkLabel(head, text=t("update_available"), font=(FONT, 13, "bold"), text_color=C["text"]).pack(side="left")
+        self.update_badge = ctk.CTkLabel(head, text="", font=(FONT, 11, "bold"), text_color="#ffffff",
+                                         fg_color=C["accent"], corner_radius=10, height=20)
+        self.update_badge.pack(side="right")
+        ctk.CTkLabel(self.update_card, text=t("update_card_sub"), font=(FONT, 12), text_color="#b4b8c6",
+                     anchor="w").pack(fill="x", padx=14)
+        ctk.CTkButton(self.update_card, text=t("see_whats_new"), height=32, corner_radius=9, font=(FONT, 13, "bold"),
+                      fg_color=C["accent"], hover_color=C["accent_h"],
+                      command=self.open_updates_dialog).pack(fill="x", padx=14, pady=(8, 12))
+
         bottom = ctk.CTkFrame(sb, fg_color=C["card"], corner_radius=14)
-        bottom.grid(row=5, column=0, sticky="ew", padx=16, pady=(8, 16))
+        bottom.grid(row=6, column=0, sticky="ew", padx=16, pady=(8, 16))
         self.paused = tk.BooleanVar(value=self.cfg["paused"])
         self.autostart = tk.BooleanVar(value=autostart_get())
         self.notify = tk.BooleanVar(value=self.cfg["notify"])
-        packaged = is_packaged()
+        packaged = self.packaged
         switches = [(t("pause"), self.paused, self.on_pause),
                     (t("notifications"), self.notify, self.on_notify)]
         if not packaged:
@@ -321,15 +344,12 @@ class App(ctk.CTk):
             ctk.CTkButton(bottom, text=t("start_with", os=PLATFORM_NAME) + "…", height=30, corner_radius=8,
                           fg_color=C["card2"], hover_color=C["line"], text_color=C["text"], font=(FONT, 12),
                           command=open_startup_settings).pack(fill="x", padx=16, pady=(4, 4))
-        lang_row = ctk.CTkFrame(bottom, fg_color="transparent")
-        lang_row.pack(fill="x", padx=16, pady=(4, 12))
-        ctk.CTkLabel(lang_row, text=t("language"), font=(FONT, 13), text_color=C["text"]).pack(side="left")
-        self._lang_labels = {"auto": t("lang_auto"), "pt": "PT", "en": "EN"}
-        self.lang_var = tk.StringVar(value=self._lang_labels[self.cfg["language"]])
-        ctk.CTkSegmentedButton(lang_row, values=list(self._lang_labels.values()), variable=self.lang_var,
-                               height=28, font=(FONT, 12), selected_color=C["accent"],
-                               selected_hover_color=C["accent_h"], unselected_color=C["card2"],
-                               unselected_hover_color=C["line"], command=self.on_language).pack(side="right")
+        ver = ctk.CTkFrame(bottom, fg_color="transparent")
+        ver.pack(fill="x", padx=16, pady=(2, 10))
+        ctk.CTkLabel(ver, text=t("version_line", v=self.version), font=(FONT, 12), text_color=C["muted"]).pack(side="left")
+        ctk.CTkButton(ver, text=t("updates"), width=10, height=24, corner_radius=6, font=(FONT, 12, "underline"),
+                      fg_color="transparent", hover_color=C["card2"], text_color="#b9a8ff",
+                      command=self.open_updates_dialog).pack(side="left", padx=(4, 0))
 
     def _build_monitor_card(self, sb):
         card = ctk.CTkFrame(sb, fg_color=C["card"], corner_radius=14)
@@ -958,15 +978,216 @@ class App(ctk.CTk):
         if self.notify.get():
             self.toast(t("notif_on"), t("notif_on_sub"), None)
 
-    def on_language(self, label):
-        choice = next(k for k, v in self._lang_labels.items() if v == label)
-        if choice == self.cfg["language"]:
+    def check_updates(self, done=None):
+        import threading
+        result = {}
+
+        def work():
+            try:
+                result["info"] = updater.fetch_latest()
+            except Exception:
+                result["error"] = True
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def poll():
+            if not result:
+                self.after(250, poll)
+                return
+            if "info" in result:
+                self.update_info = result["info"]
+                if updater.is_newer(self.update_info["version"], self.version):
+                    self.update_badge.configure(text=f"  {self.update_info['version']}  ")
+                    self.update_card.grid(row=5, column=0, sticky="ew", padx=16, pady=(8, 0))
+            if done:
+                done("info" in result)
+
+        poll()
+
+    def open_updates_dialog(self):
+        old = getattr(self, "_upd_dlg", None)
+        if old is not None and old.winfo_exists():
+            old.focus()
             return
-        self.cfg["language"] = choice
-        self._save_cfg()
-        new = system_language() if choice == "auto" else choice
-        if new != LANG:
-            messagebox.showinfo(APP_NAME, STRINGS["lang_restart"][0 if new == "pt" else 1])
+        dlg = ctk.CTkToplevel(self, fg_color=C["side"])
+        self._upd_dlg = dlg
+        dlg.title(t("updates"))
+        dlg.geometry("540x640")
+        dlg.minsize(480, 560)
+        dlg.transient(self)
+        dlg.after(100, dlg.grab_set)
+        ctk.CTkLabel(dlg, text=t("updates"), font=(FONT, 22, "bold"), text_color=C["text"]
+                     ).pack(anchor="w", padx=26, pady=(22, 12))
+        body = ctk.CTkFrame(dlg, fg_color="transparent")
+        body.pack(fill="both", expand=True, padx=24, pady=(0, 22))
+        self._upd_body = body
+        self._render_updates()
+        if not self.packaged and self.update_info is None:
+            self.check_updates(done=lambda ok: self._render_updates(failed=not ok))
+
+    def _version_box(self, parent, label, value, highlight=False, sub=None):
+        box = ctk.CTkFrame(parent, fg_color="#1d1830" if highlight else C["card"], corner_radius=14,
+                           border_width=1 if highlight else 0, border_color=C["accent"])
+        ctk.CTkLabel(box, text=label, font=(FONT, 12), text_color="#b9a8ff" if highlight else C["muted"]
+                     ).pack(anchor="w", padx=16, pady=(14, 0))
+        ctk.CTkLabel(box, text=value, font=(FONT, 24, "bold"), text_color=C["text"]).pack(anchor="w", padx=16)
+        ctk.CTkLabel(box, text=sub or "", font=(FONT, 11), text_color=C["muted"]).pack(anchor="w", padx=16,
+                                                                                        pady=(0, 12))
+        return box
+
+    def _render_updates(self, failed=False):
+        body = getattr(self, "_upd_body", None)
+        if body is None or not body.winfo_exists():
+            return
+        for w in body.winfo_children():
+            w.destroy()
+        info = self.update_info
+        newer = bool(info) and updater.is_newer(info["version"], self.version)
+
+        row = ctk.CTkFrame(body, fg_color="transparent")
+        row.pack(fill="x")
+        row.grid_columnconfigure((0, 1), weight=1, uniform="v")
+        self._version_box(row, t("installed_version"), self.version).grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        if info:
+            self._version_box(row, t("new_version") if newer else t("latest_version"), info["version"],
+                              highlight=newer).grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+
+        notes = ctk.CTkScrollableFrame(body, fg_color=C["card"], corner_radius=14)
+        notes.pack(fill="both", expand=True, pady=12)
+        if self.packaged:
+            msg, color = t("store_updates"), C["text"]
+        elif info is None:
+            msg, color = (t("check_failed"), C["warn"]) if failed else (t("checking"), C["muted"])
+        elif not newer:
+            msg, color = t("up_to_date"), C["ok"]
+        else:
+            msg, color = None, None
+        if msg:
+            ctk.CTkLabel(notes, text=msg, font=(FONT, 13), text_color=color, wraplength=420, justify="left"
+                         ).pack(anchor="w", padx=12, pady=(10, 6))
+        if info and newer:
+            ctk.CTkLabel(notes, text=t("whats_new"), font=(FONT, 15, "bold"), text_color=C["text"]
+                         ).pack(anchor="w", padx=12, pady=(10, 6))
+            for line in info["notes"] or [t("no_notes")]:
+                item = ctk.CTkFrame(notes, fg_color="transparent")
+                item.pack(fill="x", padx=12, pady=3)
+                ctk.CTkLabel(item, text="✓", font=(FONT, 13, "bold"), text_color=C["ok"], width=18).pack(side="left", anchor="n")
+                ctk.CTkLabel(item, text=line, font=(FONT, 13), text_color="#c9ccd6", wraplength=400, justify="left",
+                             anchor="w").pack(side="left", fill="x", expand=True)
+        if not self.packaged:
+            ctk.CTkButton(notes, text=t("all_versions"), height=26, width=10, fg_color="transparent",
+                          hover_color=C["card2"], text_color="#b9a8ff", font=(FONT, 12, "underline"),
+                          command=lambda: webbrowser.open(updater.RELEASES_URL)).pack(anchor="w", padx=8, pady=(8, 8))
+
+        if self.packaged:
+            ctk.CTkButton(body, text=t("close"), height=44, corner_radius=12, fg_color=C["card2"],
+                          hover_color=C["line"], font=(FONT, 14, "bold"),
+                          command=self._upd_dlg.destroy).pack(fill="x")
+            return
+        self._update_actions(body, info, newer, failed)
+
+        auto = ctk.CTkFrame(body, fg_color="transparent")
+        auto.pack(fill="x", pady=(14, 0))
+        var = tk.BooleanVar(value=self.cfg["check_updates"])
+
+        def toggle():
+            self.cfg["check_updates"] = var.get()
+            self._save_cfg()
+
+        ctk.CTkSwitch(auto, text=t("auto_check"), variable=var, command=toggle, font=(FONT, 13, "bold"),
+                      progress_color=C["accent"], text_color=C["text"]).pack(anchor="w")
+        ctk.CTkLabel(auto, text=t("auto_check_sub"), font=(FONT, 12), text_color=C["muted"], wraplength=460,
+                     justify="left").pack(anchor="w", padx=(50, 0))
+
+    def _update_actions(self, body, info, newer, failed):
+        actions = ctk.CTkFrame(body, fg_color="transparent")
+        actions.pack(fill="x")
+        if info is None:
+            if failed:
+                ctk.CTkButton(actions, text=t("check_now"), height=44, corner_radius=12, fg_color=C["card2"],
+                              hover_color=C["line"], font=(FONT, 14, "bold"),
+                              command=lambda: (self._render_updates(), self.check_updates(
+                                  done=lambda ok: self._render_updates(failed=not ok)))).pack(fill="x")
+            return
+        if not newer:
+            return
+        if self.update_state == "downloading":
+            ctk.CTkLabel(actions, text=t("downloading", v=info["version"]), font=(FONT, 13), text_color=C["text"]
+                         ).pack(anchor="w")
+            self._upd_bar = ctk.CTkProgressBar(actions, progress_color=C["accent"], height=10)
+            self._upd_bar.pack(fill="x", pady=6)
+            self._upd_bar.set(getattr(self, "_upd_progress", 0.0))
+            ctk.CTkLabel(actions, text=t("download_hint"), font=(FONT, 12), text_color=C["muted"]).pack(anchor="w")
+            return
+        if self.update_state == "ready":
+            ctk.CTkLabel(actions, text=t("ready_restart", v=info["version"]), font=(FONT, 13),
+                         text_color=C["ok"]).pack(side="left")
+            ctk.CTkButton(actions, text=t("restart_now"), height=44, corner_radius=12, fg_color=C["accent"],
+                          hover_color=C["accent_h"], font=(FONT, 14, "bold"),
+                          command=self.restart_with_update).pack(side="right")
+            return
+        if self.update_state == "failed":
+            ctk.CTkLabel(actions, text=t("download_failed"), font=(FONT, 12), text_color=C["warn"],
+                         wraplength=460, justify="left").pack(anchor="w", pady=(0, 8))
+        btns = ctk.CTkFrame(actions, fg_color="transparent")
+        btns.pack(fill="x")
+        if updater.can_self_update() and info.get("download"):
+            primary, cmd = t("download_install"), self.download_update
+        else:
+            primary, cmd = t("download_page"), lambda: webbrowser.open(info["page"])
+        ctk.CTkButton(btns, text=primary, height=44, corner_radius=12, fg_color=C["accent"], hover_color=C["accent_h"],
+                      font=(FONT, 14, "bold"), command=cmd).pack(side="left", fill="x", expand=True)
+        ctk.CTkButton(btns, text=t("later"), width=130, height=44, corner_radius=12, fg_color=C["card2"],
+                      hover_color=C["line"], font=(FONT, 14, "bold"),
+                      command=self._upd_dlg.destroy).pack(side="left", padx=(10, 0))
+
+    def download_update(self):
+        import threading
+        self.update_state = "downloading"
+        self._upd_progress = 0.0
+        self._render_updates()
+        result = {}
+
+        def progress(f):
+            self._upd_progress = f
+
+        def work():
+            try:
+                result["file"] = updater.download(self.update_info, progress)
+            except Exception:
+                result["error"] = True
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def poll():
+            bar = getattr(self, "_upd_bar", None)
+            if bar is not None and bar.winfo_exists():
+                bar.set(self._upd_progress)
+            if not result:
+                self.after(150, poll)
+                return
+            if "file" in result:
+                self.update_file = result["file"]
+                self.update_state = "ready"
+            else:
+                self.update_state = "failed"
+            self._render_updates()
+
+        poll()
+
+    def restart_with_update(self):
+        if not self.update_file:
+            return
+        if self.dirty and not messagebox.askyesno(APP_NAME, t("unsaved_quit")):
+            return
+        try:
+            updater.install_and_restart(self.update_file)
+        except Exception:
+            self.update_state = "failed"
+            self._render_updates()
+            return
+        self.cleanup()
+        self.destroy()
 
     def toast(self, title, subtitle, exe):
         try:
