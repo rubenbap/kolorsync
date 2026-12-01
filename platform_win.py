@@ -771,12 +771,45 @@ def acquire_single_instance():
     return ctypes.get_last_error() != 183
 
 
-def set_window_icon(root):
-    from kolorsync_common import resource_path
+user32.GetParent.argtypes = [wintypes.HWND]
+user32.GetParent.restype = wintypes.HWND
+user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int,
+                              wintypes.UINT]
+user32.LoadImageW.restype = wintypes.HANDLE
+user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.SendMessageW.restype = wintypes.LPARAM
+_window_icons = []
+
+
+def _icon_size(metric, hwnd):
     try:
-        root.iconbitmap(resource_path(os.path.join("assets", "kolorsync.ico")))
+        dpi = user32.GetDpiForWindow(wintypes.HWND(hwnd)) or 96
+        return user32.GetSystemMetricsForDpi(metric, dpi)
+    except AttributeError:
+        return user32.GetSystemMetrics(metric)
+
+
+def _apply_window_icons(root, path):
+    try:
+        hwnd = user32.GetParent(root.winfo_id()) or root.winfo_id()
+        for kind, metric in ((1, 11), (0, 49)):
+            size = _icon_size(metric, hwnd)
+            hicon = user32.LoadImageW(None, path, 1, size, size, 0x10)
+            if hicon:
+                _window_icons.append(hicon)
+                user32.SendMessageW(hwnd, 0x0080, kind, hicon)
     except Exception:
         pass
+
+
+def set_window_icon(root):
+    from kolorsync_common import resource_path
+    path = resource_path(os.path.join("assets", "kolorsync.ico"))
+    try:
+        root.iconbitmap(path)
+    except Exception:
+        pass
+    root.after(300, lambda: _apply_window_icons(root, path))
 
 
 SCAN_SOURCES = t("scan_win")
