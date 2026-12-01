@@ -1,5 +1,10 @@
 # Alterações
 
+## [1.3.1] — 2026-12-01
+### Corrigido
+- Ícone nítido na barra de tarefas e na janela: desenho próprio para tamanhos pequenos e tamanho certo para a escala do ecrã (100%–200%).
+- Pacote da Store com ícones em todas as escalas, para não aparecer desfocado.
+
 ## [1.3.0] — 2026-11-30
 ### Adicionado
 - A app está agora em inglês e português: segue a língua do sistema, e pode ser trocada no painel (Idioma → Auto / PT / EN).
