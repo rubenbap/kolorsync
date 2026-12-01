@@ -34,7 +34,8 @@
 - **Presets**: Vivid, Visibility, Cinema, Night and Competitive.
 - **Subtle notification** when a profile turns on.
 - **Refresh rate**: see and change your display's Hz without opening system settings, with automatic confirmation (if the screen fails, it reverts to the previous rate after 15 s).
-- **English and Portuguese**: follows your system language, or pick one in the panel.
+- **English and Portuguese**: automatically follows your system language.
+- **In-app updates**: tells you when a new version is out and installs it in one click (the Store version is updated by the Store).
 - **Start with the system**, quick pause and single instance.
 
 ## Download
@@ -61,7 +62,7 @@ FACEIT lists VibranceGUI, which uses the same method, as safe.
 
 ## Privacy
 
-- No internet access and no data collection ([privacy policy](PRIVACY.md)).
+- No data collection ([privacy policy](PRIVACY.md)). The only internet access is the GitHub version's update check (can be turned off); the Store version never goes online.
 - No administrator permissions needed.
 - It only writes to its settings folder
   (`%APPDATA%\Kolorsync` on Windows, `~/Library/Application Support/Kolorsync` on macOS)
