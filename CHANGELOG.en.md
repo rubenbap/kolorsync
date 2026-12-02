@@ -2,6 +2,10 @@
 
 The full history (in Portuguese) is in [CHANGELOG.md](CHANGELOG.md).
 
+## [1.4.1] — 2026-12-02
+### Fixed
+- Resizing or maximizing the window is much smoother: the panel only re-lays out when you let go, and the sliders draw faster.
+
 ## [1.4.0] — 2026-12-01
 ### Added
 - Updates area: the app tells you when a new version is out, shows what's new and installs it in one click (GitHub version).
