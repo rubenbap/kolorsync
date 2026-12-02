@@ -1,5 +1,9 @@
 # Alterações
 
+## [1.4.1] — 2026-12-02
+### Corrigido
+- Redimensionar ou maximizar a janela está muito mais fluido: o painel só se reorganiza quando largas a janela, e as barras desenham-se mais depressa.
+
 ## [1.4.0] — 2026-12-01
 ### Adicionado
 - Zona de atualizações: a app avisa quando há uma versão nova, mostra as novidades e instala-a com um clique (versão do GitHub).
