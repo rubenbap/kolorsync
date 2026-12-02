@@ -56,6 +56,11 @@ class AutoScrollFrame(ctk.CTkFrame):
         self.bar = ctk.CTkScrollbar(self, command=self.canvas.yview, width=12,
                                     button_color="#2a2f3a", button_hover_color="#8b90a0")
         self.canvas.configure(yscrollcommand=self.bar.set)
+        # A barra fica sempre no lugar (invisível quando não é precisa): se aparecesse e
+        # desaparecesse, a largura do painel mudava e tudo era reorganizado ao mudar a altura.
+        self._bg = bg
+        self.bar.grid(row=0, column=1, sticky="ns", padx=(4, 0))
+        self._bar_colors(False)
         self.inner = ctk.CTkFrame(self.canvas, fg_color=bg, corner_radius=0)
         self._win = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
         self._bar_on = False
@@ -83,12 +88,17 @@ class AutoScrollFrame(ctk.CTkFrame):
     def _update(self):
         self.canvas.configure(scrollregion=(0, 0, 0, self.inner.winfo_reqheight()))
         need = self.inner.winfo_reqheight() > self.canvas.winfo_height() + 1
-        if need and not self._bar_on:
-            self.bar.grid(row=0, column=1, sticky="ns", padx=(4, 0))
-        elif not need and self._bar_on:
-            self.bar.grid_remove()
-            self.canvas.yview_moveto(0)
+        if need != self._bar_on:
+            self._bar_colors(need)
+            if not need:
+                self.canvas.yview_moveto(0)
         self._bar_on = need
+
+    def _bar_colors(self, visible):
+        if visible:
+            self.bar.configure(button_color="#2a2f3a", button_hover_color="#8b90a0")
+        else:
+            self.bar.configure(button_color=self._bg, button_hover_color=self._bg)
 
     def _on_wheel(self, e):
         try:
