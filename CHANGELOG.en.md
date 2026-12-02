@@ -2,6 +2,10 @@
 
 The full history (in Portuguese) is in [CHANGELOG.md](CHANGELOG.md).
 
+## [1.4.2] — 2026-12-02
+### Fixed
+- Changing the window height no longer lags: the panel's scrollbar no longer pops in and out (which forced everything to re-lay out).
+
 ## [1.4.1] — 2026-12-02
 ### Fixed
 - Resizing or maximizing the window is much smoother: the panel only re-lays out when you let go, and the sliders draw faster.
