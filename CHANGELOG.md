@@ -1,5 +1,9 @@
 # Alterações
 
+## [1.4.2] — 2026-12-02
+### Corrigido
+- Mudar a altura da janela já não causa lag: a barra de deslocamento do painel deixou de aparecer e desaparecer (o que obrigava a reorganizar tudo).
+
 ## [1.4.1] — 2026-12-02
 ### Corrigido
 - Redimensionar ou maximizar a janela está muito mais fluido: o painel só se reorganiza quando largas a janela, e as barras desenham-se mais depressa.
