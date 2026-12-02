@@ -59,13 +59,26 @@ class AutoScrollFrame(ctk.CTkFrame):
         self.inner = ctk.CTkFrame(self.canvas, fg_color=bg, corner_radius=0)
         self._win = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
         self._bar_on = False
+        self._width, self._width_job = None, None
         self.inner.bind("<Configure>", lambda _e: self._update())
         self.canvas.bind("<Configure>", self._on_canvas)
         self.after(200, lambda: self.canvas.bind_all("<MouseWheel>", self._on_wheel, add="+"))
 
     def _on_canvas(self, e):
-        self.canvas.itemconfigure(self._win, width=e.width)
+        # Enquanto a janela está a ser redimensionada, o conteúdo mantém a largura e só é
+        # reorganizado uma vez no fim: reorganizar todos os cartões a cada pixel causava o "lag".
+        if self._width is None:
+            self._apply_width(e.width)
+        elif e.width != self._width:
+            if self._width_job:
+                self.after_cancel(self._width_job)
+            self._width_job = self.after(120, lambda w=e.width: self._apply_width(w))
         self._update()
+
+    def _apply_width(self, width):
+        self._width_job = None
+        self._width = width
+        self.canvas.itemconfigure(self._win, width=width)
 
     def _update(self):
         self.canvas.configure(scrollregion=(0, 0, 0, self.inner.winfo_reqheight()))
@@ -169,17 +182,18 @@ class GlowSlider(tk.Canvas):
         d.rounded_rectangle([pad - th // 2, y0, W2 - pad + th // 2, y1], radius=th // 2, fill=(37, 42, 52, 255))
         if self.enabled and x_end > pad - th // 2:
             grad = Image.new("RGBA", (W2, H2))
-            gl = self._gradient(256)
-            span = max(x_end - (pad - th // 2), 1)
-            gd = ImageDraw.Draw(grad)
-            for x in range(pad - th // 2, x_end + 1):
-                c = gl[min(int((x - (pad - th // 2)) / span * 255), 255)]
-                gd.line([(x, 0), (x, H2)], fill=c + (255,))
+            gl = self._gl = getattr(self, "_gl", None) or self._gradient(256)
+            x0 = pad - th // 2
+            strip = Image.new("RGBA", (256, 1))
+            strip.putdata([c + (255,) for c in gl])
+            grad.paste(strip.resize((x_end - x0 + 1, H2), Image.BILINEAR), (x0, 0))
             mask = Image.new("L", (W2, H2), 0)
             ImageDraw.Draw(mask).rounded_rectangle([pad - th // 2, y0, x_end + th // 2, y1], radius=th // 2, fill=255)
             glow = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
             glow.paste(grad, (0, 0), mask)
-            glow = glow.filter(ImageFilter.GaussianBlur(6 * ss))
+            # Desfocar numa cópia reduzida é muito mais rápido e o brilho fica igual.
+            small = glow.resize((max(W2 // 4, 1), max(H2 // 4, 1)), Image.BILINEAR)
+            glow = small.filter(ImageFilter.GaussianBlur(1.5 * ss)).resize((W2, H2), Image.BILINEAR)
             r, g, b, a = glow.split()
             glow.putalpha(a.point(lambda v: int(v * 0.45)))
             img = Image.alpha_composite(img, glow)
@@ -192,9 +206,13 @@ class GlowSlider(tk.Canvas):
         d = ImageDraw.Draw(img)
         r = 11 * ss
         cy = H2 // 2
-        shadow = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
-        ImageDraw.Draw(shadow).ellipse([x_end - r, cy - r + 2 * ss, x_end + r, cy + r + 2 * ss], fill=(0, 0, 0, 150))
-        img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(3 * ss)))
+        m = r + 8 * ss
+        shadow = Image.new("RGBA", (2 * m, 2 * m), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).ellipse([m - r, m - r + 2 * ss, m + r, m + r + 2 * ss], fill=(0, 0, 0, 150))
+        shadow = shadow.filter(ImageFilter.GaussianBlur(3 * ss))
+        layer = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
+        layer.paste(shadow, (x_end - m, cy - m))
+        img = Image.alpha_composite(img, layer)
         d = ImageDraw.Draw(img)
         knob = (255, 255, 255) if self.enabled else (120, 126, 140)
         d.ellipse([x_end - r, cy - r, x_end + r, cy + r], fill=knob + (255,))
