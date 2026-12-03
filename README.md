@@ -1,42 +1,50 @@
 <p align="center">
-  <img src="assets/kolorsync_256.png" width="128" alt="Kolorsync">
+  <img src="assets/kolorsync_logo.png" width="112" alt="Kolorsync">
 </p>
 
 <h1 align="center">Kolorsync</h1>
 
+<p align="center"><b>Every game, its own colors.</b></p>
+
 <p align="center"><b>English</b> · <a href="README.pt.md">Português</a></p>
 
 <p align="center">
-  Per-game color profiles for Windows and macOS.<br>
+  Per-game color profiles for Windows (macOS stays on version 1.4.2).<br>
   Tune gamma, brightness, contrast, colors and saturation <b>only while each game is running</b>.<br>
   When you leave the game, your screen goes back to normal.
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" width="820" alt="Kolorsync demo">
+  <img src="assets/screen_adjust.webp" width="820" alt="Kolorsync: adjustments for a game">
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" width="820" alt="Kolorsync panel">
+  <img src="assets/screen_pro.webp" width="820" alt="Kolorsync: Advanced tab">
 </p>
 
-> These images are a design preview; the games and icons are generic.
+> Design preview of version 2.0 (shown in Portuguese); the game and its icon are generic.
 > The app shows the real icons, read from each game's executable.
 
 ## Features
 
-- **Per-game profiles**: gamma, brightness, contrast, red, green, blue and saturation.
+- **Per-game profiles**: gamma, brightness, contrast, red, green, blue and saturation, with a live preview.
 - **Automatic**: the profile is applied when the game comes to the foreground and removed when you leave (Alt+Tab included).
+- **Favorites in the top bar**: your most-used profiles as tabs; *More* opens the full list with search. The logo takes you back to Desktop.
 - **Desktop profile**: a profile of its own for when you're not gaming.
-- **Installed game detection**: Steam, Epic, GOG and Riot (on macOS: Steam and the Applications folder).
-- **Game icons**, read from the executable itself, no internet needed.
+- **Quick styles**: Default, Vivid, Visibility, Cinema, Night and Competitive.
+- **My presets**: up to 20 presets of your own, applied to any profile, with export and import by short code (`KS2-XXXX-XXXX-XXXX`).
+- **Installed game detection**: Steam, Epic, GOG and Riot (on macOS: Steam and the Applications folder), with icons read from the executable, no internet needed.
 - **Saturation** on NVIDIA (digital vibrance) and AMD GPUs.
-- **Presets**: Vivid, Visibility, Cinema, Night and Competitive.
-- **Subtle notification** when a profile turns on.
-- **Refresh rate**: see and change your display's Hz without opening system settings, with automatic confirmation (if the screen fails, it reverts to the previous rate after 15 s).
-- **English and Portuguese**: automatically follows your system language.
-- **In-app updates**: tells you when a new version is out and installs it in one click (the Store version is updated by the Store).
-- **Start with the system**, quick pause and single instance.
+- **Refresh rate**: see and change your display's Hz from the top bar, with automatic confirmation (if the screen fails, it reverts after 15 s).
+- **English and Portuguese**, in-app updates (the Store version is updated by the Store), start with the system, quick pause and single instance.
+
+### Advanced
+
+Everything is free: no purchases, no accounts.
+
+- **Brightness curve**: lift shadows without washing out the highlights, with ready-made shapes.
+- **Before and after** with a capture of your own game (capture key, manual or opt-in).
+- **Color-blind assist**: three types (weak green, red or blue) and three levels. It boosts the difference between colors; it is not a medical correction.
 
 ## Download
 
@@ -45,7 +53,7 @@ Go to **[Releases](../../releases)** and download:
 | System | File | How to open |
 |---|---|---|
 | Windows 10/11 | `Kolorsync.exe` | Double-click. If SmartScreen warns you: *More info → Run anyway*. |
-| macOS 12+ | `Kolorsync-macOS.zip` | Unzip, drag to Applications and, the first time, *right-click → Open*. |
+| macOS 12+ | `Kolorsync-macOS.zip` from [v1.4.2](../../releases/tag/v1.4.2) (2.0 is Windows only) | Unzip, drag to Applications and, the first time, *right-click → Open*. |
 
 The warning appears because the app doesn't have a paid code-signing certificate yet.
 
@@ -102,7 +110,7 @@ named after the number in the `VERSION` file. To ship a new version, change that
 ## Project layout
 
 ```
-Kolorsync.py          interface (CustomTkinter)
+Kolorsync.py          interface (PySide6 / Qt)
 kolorsync_common.py   settings, profiles, validation and translations
 platform_win.py       Windows: gamma (GDI), NVIDIA (NvAPI), AMD (ADL), game detection
 platform_mac.py       macOS: gamma (CoreGraphics), active app (NSWorkspace), game detection

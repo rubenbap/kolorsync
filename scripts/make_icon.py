@@ -1,4 +1,9 @@
-import math
+"""Gera o ícone "Color iris" do Kolorsync (rebrand 2.0) só com código.
+
+Escreve em assets/: kolorsync.ico, kolorsync_256.png, kolorsync_1024.png e kolorsync.icns.
+Corre no CI antes do build (precisa de numpy e Pillow).
+Uso: python scripts/make_icon.py [preview]
+"""
 import os
 import sys
 
@@ -8,76 +13,81 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "assets")
 SS = 8
-GAP_START, GAP_END = 95.0, 128.0
+
+BG = (0x0B, 0x0C, 0x0F)
+EDGE = (0x26, 0x2A, 0x33)
+PUPIL = (0xF1, 0xF3, 0xF6)
+# Começa no topo e segue no sentido dos ponteiros do relógio.
+WHEEL = [(0xFF, 0x3D, 0x6E), (0xFF, 0x8A, 0x3D), (0xFF, 0xD2, 0x3D),
+         (0x3D, 0xFF, 0xA0), (0x3D, 0xC4, 0xFF), (0x8A, 0x5C, 0xFF)]
 
 
-def ring_color(deg):
-    deg = np.asarray(deg, np.float32)
-    span = 360 - (GAP_END - GAP_START)
-    u = ((deg - GAP_END) % 360) / span
-    mid_gap = (GAP_START + GAP_END) / 2
-    in_gap = (deg > GAP_START) & (deg < GAP_END)
-    u = np.where(in_gap, np.where(deg > mid_gap, 0.0, 1.0), np.clip(u, 0, 1))
-    h = (0.76 - 0.98 * u) % 1.0
-    k = lambda n: (n + h * 6) % 6
-    f = lambda n: 1.0 - 0.72 * np.clip(np.minimum(k(n), 4 - k(n)), 0, 1)
-    return np.stack([f(5), f(3), f(1)], -1)
-
-
-def glyph(size):
+def render(size):
+    small = size <= 24
     n = size * SS
-    c = (n - 1) / 2
-    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-    dx, dy = xx - c, c - yy
-    rad = np.hypot(dx, dy)
-    deg = (np.degrees(np.arctan2(dy, dx)) + 360) % 360
-    outer = n * 0.47
-    width = n * (0.19 if size <= 20 else 0.16 if size <= 32 else 0.14)
-    mid = outer - width / 2
-    in_gap = (deg > GAP_START) & (deg < GAP_END)
-    ring = (rad <= outer) & (rad >= outer - width) & ~in_gap
-    for a in (GAP_START, GAP_END):
-        px = c + mid * math.cos(math.radians(a))
-        py = c - mid * math.sin(math.radians(a))
-        ring |= np.hypot(xx - px, yy - py) <= width / 2
-    rgb = ring_color(deg)
+    u = (np.mgrid[0:n, 0:n].astype(np.float32) + 0.5) * (100.0 / n)
+    y, x = u[0], u[1]
     img = np.zeros((n, n, 4), np.float32)
-    img[..., :3] = rgb
-    img[..., 3] = ring
-    dot_r = n * (0.15 if size <= 20 else 0.13)
-    dot = rad <= dot_r
-    img[dot, :3] = 1.0
-    img[dot, 3] = 1.0
-    if size >= 24:
-        core = rad <= dot_r * 0.45
-        img[core, :3] = (0.55, 0.38, 1.0)
-    im = Image.fromarray((img * 255).astype(np.uint8), "RGBA")
+
+    # Quadrado com dois cantos cortados (estilo da app).
+    d_edge = np.minimum.reduce([x, y, 100 - x, 100 - y,
+                                (86 - (x - y)) / np.sqrt(2), (86 - (y - x)) / np.sqrt(2)])
+    inside = d_edge >= 0
+    img[inside, :3] = BG
+    img[inside, 3] = 255
+    stroke = 100.0 / size if small else 1.5
+    img[inside & (d_edge < stroke), :3] = EDGE
+
+    # Roda de cores com seis setores e intervalos de largura constante.
+    r1, r0, pupil = (42, 14, 12) if small else (36, 13, 8)
+    gap = max(2.6, 110.0 / size)
+    dx, dy = x - 50, y - 50
+    r = np.hypot(dx, dy)
+    theta = (np.degrees(np.arctan2(dx, -dy)) + 360) % 360
+    seg = (theta // 60).astype(int) % 6
+    off = np.radians(theta - seg * 60)
+    near = np.minimum(np.abs(r * np.sin(off)), np.abs(r * np.sin(np.radians(60) - off)))
+    wheel = (r <= r1) & (r >= r0) & (near >= gap / 2) & inside
+    for i, col in enumerate(WHEEL):
+        img[wheel & (seg == i), :3] = col
+
+    # Pupila quadrada (o "píxel").
+    sq = (np.abs(dx) <= pupil / 2) & (np.abs(dy) <= pupil / 2)
+    img[sq, :3] = PUPIL
+
+    im = Image.fromarray(img.astype(np.uint8), "RGBA")
     return im.resize((size, size), Image.LANCZOS)
 
 
-def tile(size):
-    return Image.open(os.path.join(ASSETS, "kolorsync_1024.png")).convert("RGBA").resize((size, size), Image.LANCZOS)
-
-
 def icon_image(size):
-    return glyph(size) if size <= 48 else tile(size)
+    """Usado por packaging/make_msix.py."""
+    return render(size)
 
 
-def build_ico():
+def build():
+    os.makedirs(ASSETS, exist_ok=True)
+    big = render(1024)
+    big.save(os.path.join(ASSETS, "kolorsync_1024.png"))
+    render(256).save(os.path.join(ASSETS, "kolorsync_256.png"))
     sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
-    frames = [icon_image(s) for s in sizes]
+    frames = [render(s) for s in sizes]
     frames[-1].save(os.path.join(ASSETS, "kolorsync.ico"), format="ICO",
                     sizes=[(s, s) for s in sizes], append_images=frames[:-1])
+    try:
+        big.save(os.path.join(ASSETS, "kolorsync.icns"), format="ICNS")
+    except Exception as e:  # o .icns só interessa ao macOS
+        print("icns não gerado:", e)
+    print("ícone gerado em", ASSETS)
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "preview":
-        sizes = [16, 20, 24, 32, 40, 48]
-        sheet = Image.new("RGBA", (sum(s * 6 for s in sizes) + 20 * len(sizes), 48 * 6), (32, 32, 36, 255))
-        x = 0
+        sizes = [16, 20, 24, 32, 48, 64, 128, 256]
+        sheet = Image.new("RGBA", (sum(sizes) + 20 * len(sizes) + 20, 276), (32, 32, 36, 255))
+        x = 20
         for s in sizes:
-            sheet.alpha_composite(glyph(s).resize((s * 6, s * 6), Image.NEAREST), (x, 0))
-            x += s * 6 + 20
-        sheet.save("/tmp/glyph_preview.png")
+            sheet.alpha_composite(render(s), (x, 10))
+            x += s + 20
+        sheet.save("/tmp/icon_preview.png")
     else:
-        build_ico()
+        build()

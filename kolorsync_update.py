@@ -3,11 +3,9 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
-import urllib.request
 
-from kolorsync_common import IS_MAC, IS_WIN, LANG, resource_path
+from kolorsync_common import IS_MAC, IS_WIN, LANG, app_exe, is_frozen, resource_path
 
 REPO = "rubenbap/kolorsync"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -28,8 +26,13 @@ def current_version():
 
 
 def parse_version(v):
-    nums = [int(x) for x in re.findall(r"\d+", v or "")[:3]]
-    return tuple(nums + [0] * (3 - len(nums)))
+    """2.0.0 > 2.0.0-beta.20.1 > 2.0.0-beta.20 > 2.0.0-beta.19 (antes, os betas eram todos iguais)."""
+    base, _, pre = (v or "").strip().lstrip("vV").partition("-")
+    nums = [int(x) for x in re.findall(r"\d+", base)[:3]]
+    nums += [0] * (3 - len(nums))
+    if not pre:
+        return tuple(nums) + (1,)
+    return tuple(nums) + (0,) + tuple(int(x) for x in re.findall(r"\d+", pre))
 
 
 def is_newer(latest, current):
@@ -67,6 +70,7 @@ def notes_lines(body, limit=8):
 
 
 def fetch_latest(timeout=8):
+    import urllib.request
     req = urllib.request.Request(API_URL, headers={
         "Accept": "application/vnd.github+json",
         "User-Agent": f"Kolorsync/{current_version()}",
@@ -91,13 +95,14 @@ def fetch_latest(timeout=8):
 
 
 def can_self_update():
-    if not (IS_WIN and getattr(sys, "frozen", False)):
+    if not (IS_WIN and is_frozen()):
         return False
-    target = sys.executable
+    target = app_exe()
     return target.lower().endswith(".exe") and os.access(os.path.dirname(target), os.W_OK)
 
 
 def download(info, progress=None, timeout=20):
+    import urllib.request
     item = info["download"]
     fd, path = tempfile.mkstemp(prefix="Kolorsync-", suffix=".exe.part")
     digest = hashlib.sha256()
@@ -117,8 +122,8 @@ def download(info, progress=None, timeout=20):
                     progress(min(done / total, 1.0))
         if item.get("size") and done != item["size"]:
             raise IOError("incomplete download")
-        if item.get("sha256") and digest.hexdigest() != item["sha256"]:
-            raise IOError("checksum mismatch")
+        if not item.get("sha256") or digest.hexdigest() != item["sha256"]:
+            raise IOError("missing or wrong checksum")
         final = path[:-5]
         os.replace(path, final)
         return final
@@ -131,9 +136,9 @@ def download(info, progress=None, timeout=20):
 
 
 def install_and_restart(new_exe):
-    target = sys.executable
-    script = os.path.join(tempfile.gettempdir(), "kolorsync_update.cmd")
-    with open(script, "w", encoding="utf-8") as f:
+    target = app_exe()
+    fd, script = tempfile.mkstemp(prefix="kolorsync_update_", suffix=".cmd")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write("@echo off\r\n"
                 ":wait\r\n"
                 f'tasklist /FI "PID eq {os.getpid()}" | find "{os.getpid()}" >nul && '

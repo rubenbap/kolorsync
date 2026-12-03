@@ -19,20 +19,45 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar dependências
-        run: python -m pip install -r requirements.txt numpy
+        run: python -m pip install -r requirements.txt numpy nuitka zstandard
       - name: Gerar ícone
         run: python scripts/make_icon.py
+      - name: Fontes (Chakra Petch e Inter, OFL)
+        run: python scripts/get_fonts.py
+      - id: ver
+        name: Versão em números (para o .exe)
+        shell: bash
+        run: echo "num=$(python -c "import re;v=open('VERSION').read().strip();p=(re.findall(r'\d+',v.split('-')[0])+['0']*3)[:3];print('.'.join(p)+'.0')")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\Nuitka
+          key: nuitka-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+          restore-keys: nuitka-${{ runner.os }}-
       - name: Verificar sintaxe
         run: python -m py_compile Kolorsync.py kolorsync_common.py platform_win.py platform_mac.py kolorsync_update.py
       - name: Testar a interface (PT e EN)
         run: |
           python scripts/smoke_test.py pt
           python scripts/smoke_test.py en
-      - name: Compilar
+      - name: Compilar (Nuitka, um só ficheiro)
         run: >
-          python -m PyInstaller --noconfirm --noconsole --onefile --name Kolorsync
-          --icon assets/kolorsync.ico --add-data "assets;assets" --add-data "VERSION;."
-          --collect-all customtkinter --exclude-module platform_mac Kolorsync.py
+          python -m nuitka --assume-yes-for-downloads --windows-console-mode=disable
+          --enable-plugin=pyside6 --windows-icon-from-ico=assets/kolorsync.ico
+          --include-data-dir=assets=assets --include-data-files=VERSION=VERSION
+          --nofollow-import-to=tkinter --nofollow-import-to=platform_mac --nofollow-import-to=numpy
+          --company-name=rubenbap --product-name=Kolorsync --file-description=Kolorsync
+          --file-version=${{ steps.ver.outputs.num }} --product-version=${{ steps.ver.outputs.num }}
+          --output-filename=Kolorsync.exe --onefile --output-dir=dist Kolorsync.py
+      - name: Testar se o .exe arranca
+        shell: pwsh
+        run: |
+          $env:KOLORSYNC_DIAG = "$env:RUNNER_TEMP\diag.json"
+          $p = Start-Process dist\Kolorsync.exe -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "::error::o .exe não fechou"; exit 1 }
+          if (-not (Test-Path $env:KOLORSYNC_DIAG)) { Write-Host "::error::o .exe não arrancou"; exit 1 }
+          Get-Content $env:KOLORSYNC_DIAG
+          $d = Get-Content $env:KOLORSYNC_DIAG | ConvertFrom-Json
+          if ($d.display -ne "Chakra Petch" -or $d.font -ne "Inter") { Write-Host "::error::as fontes não foram incluídas"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: Kolorsync-Windows
@@ -46,18 +71,44 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar dependências
-        run: python -m pip install -r requirements.txt numpy
+        run: python -m pip install -r requirements.txt numpy nuitka zstandard
       - name: Gerar ícone
         run: python scripts/make_icon.py
-      - name: Compilar em pasta
+      - name: Fontes (Chakra Petch e Inter, OFL)
+        run: python scripts/get_fonts.py
+      - id: ver
+        name: Versão em números (para o .exe)
+        shell: bash
+        run: echo "num=$(python -c "import re;v=open('VERSION').read().strip();p=(re.findall(r'\d+',v.split('-')[0])+['0']*3)[:3];print('.'.join(p)+'.0')")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\Nuitka
+          key: nuitka-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+          restore-keys: nuitka-${{ runner.os }}-
+      - name: Compilar em pasta (Nuitka)
         run: >
-          python -m PyInstaller --noconfirm --noconsole --onedir --name Kolorsync
-          --icon assets/kolorsync.ico --add-data "assets;assets" --add-data "VERSION;."
-          --collect-all customtkinter --exclude-module platform_mac Kolorsync.py
+          python -m nuitka --assume-yes-for-downloads --windows-console-mode=disable
+          --enable-plugin=pyside6 --windows-icon-from-ico=assets/kolorsync.ico
+          --include-data-dir=assets=assets --include-data-files=VERSION=VERSION
+          --nofollow-import-to=tkinter --nofollow-import-to=platform_mac --nofollow-import-to=numpy
+          --company-name=rubenbap --product-name=Kolorsync --file-description=Kolorsync
+          --file-version=${{ steps.ver.outputs.num }} --product-version=${{ steps.ver.outputs.num }}
+          --output-filename=Kolorsync.exe --standalone --output-dir=build_dist Kolorsync.py
+      - name: Testar se o .exe arranca
+        shell: pwsh
+        run: |
+          $env:KOLORSYNC_DIAG = "$env:RUNNER_TEMP\diag.json"
+          $p = Start-Process build_dist\Kolorsync.dist\Kolorsync.exe -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "::error::o .exe não fechou"; exit 1 }
+          if (-not (Test-Path $env:KOLORSYNC_DIAG)) { Write-Host "::error::o .exe não arrancou"; exit 1 }
+          Get-Content $env:KOLORSYNC_DIAG
+          $d = Get-Content $env:KOLORSYNC_DIAG | ConvertFrom-Json
+          if ($d.display -ne "Chakra Petch" -or $d.font -ne "Inter") { Write-Host "::error::as fontes não foram incluídas"; exit 1 }
       - name: Criar pacote MSIX
         shell: pwsh
         run: |
-          python packaging/make_msix.py dist/Kolorsync msix_stage
+          python packaging/make_msix.py build_dist/Kolorsync.dist msix_stage
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::make_msix.py falhou"; exit 1 }
           $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
           $makepri = Join-Path $makeappx.DirectoryName "makepri.exe"
           & $makepri createconfig /cf priconfig.xml /dq en-US /pv 10.0.0 /o
@@ -73,31 +124,47 @@ jobs:
           name: Kolorsync-MSIX
           path: Kolorsync.msix
 
-  macos:
-    runs-on: macos-latest
+  nuitka:
+    # Teste: a mesma app compilada com o Nuitka, comparada com o PyInstaller. Não entra nas versões publicadas.
+    # Só corre quando é lançado à mão (Actions → Build → Run workflow), para não gastar minutos em cada commit.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Instalar dependências
-        run: python -m pip install -r requirements.txt
-      - name: Compilar
+        run: python -m pip install -r requirements.txt numpy nuitka zstandard
+      - name: Gerar ícone
+        run: python scripts/make_icon.py
+      - name: Fontes (Chakra Petch e Inter, OFL)
+        run: python scripts/get_fonts.py
+      - name: Compilar com PyInstaller (para comparar)
         run: >
-          python -m PyInstaller --noconfirm --windowed --name Kolorsync
-          --icon assets/kolorsync.icns --add-data "assets:assets" --add-data "VERSION:."
-          --osx-bundle-identifier com.kolorsync.app
-          --collect-all customtkinter --exclude-module platform_win Kolorsync.py
-      - name: Comprimir a app
-        run: ditto -c -k --keepParent dist/Kolorsync.app Kolorsync-macOS.zip
+          python -m PyInstaller --noconfirm --noconsole --onefile --name Kolorsync --distpath cmp_pyi
+          --icon assets/kolorsync.ico --add-data "assets;assets" --add-data "VERSION;."
+          --exclude-module tkinter --exclude-module platform_mac Kolorsync.py
+      - name: Compilar com Nuitka
+        run: >
+          python -m nuitka --onefile --assume-yes-for-downloads --windows-console-mode=disable
+          --enable-plugin=pyside6 --windows-icon-from-ico=assets/kolorsync.ico
+          --include-data-dir=assets=assets --include-data-files=VERSION=VERSION
+          --nofollow-import-to=tkinter --nofollow-import-to=platform_mac --nofollow-import-to=numpy
+          --output-dir=nuitka_out --output-filename=Kolorsync.exe Kolorsync.py
+      - name: Comparar
+        shell: pwsh
+        run: ./scripts/compare_builds.ps1
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: Kolorsync-macOS
-          path: Kolorsync-macOS.zip
+          name: Kolorsync-Nuitka-teste
+          path: nuitka_out/Kolorsync.exe
+          if-no-files-found: ignore
 
   release:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [windows, msix, macos]
+    needs: [windows, msix]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -126,7 +193,7 @@ jobs:
           tag_name: v${{ steps.v.outputs.version }}
           name: Kolorsync v${{ steps.v.outputs.version }}
           body_path: notes.md
+          prerelease: ${{ contains(steps.v.outputs.version, '-') }}
           files: |
             out/Kolorsync-Windows/Kolorsync.exe
-            out/Kolorsync-macOS/Kolorsync-macOS.zip
             out/Kolorsync-MSIX/Kolorsync.msix

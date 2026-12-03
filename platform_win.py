@@ -85,8 +85,21 @@ def exe_from_hwnd(hwnd):
     return path_from_pid(pid.value)
 
 
+_fg_cache = [None, None, None]  # janela, processo, caminho
+
+
 def foreground_path():
-    return exe_from_hwnd(user32.GetForegroundWindow())
+    """Caminho do programa em primeiro plano. Só volta a perguntar ao Windows quando a janela ou o processo mudam."""
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if _fg_cache[0] == hwnd and _fg_cache[1] == pid.value:
+        return _fg_cache[2]
+    path = path_from_pid(pid.value)
+    _fg_cache[:] = [hwnd, pid.value, path]
+    return path
 
 
 def foreground_exe():
@@ -202,12 +215,8 @@ def displays():
 
 def build_ramp(p):
     ramp = Ramp()
-    inv_gamma = 1.0 / max(p["gamma"], 0.05)
-    for ch, mult in enumerate((p["red"], p["green"], p["blue"])):
-        for i in range(256):
-            v = (i / 255.0) ** inv_gamma
-            v = (v - 0.5) * p["contrast"] + 0.5 + p["brightness"]
-            v = min(max(v * mult, 0.0), 1.0)
+    for i in range(256):
+        for ch, v in enumerate(transfer(p, i / 255.0)):
             ramp[ch][i] = int(v * 65535)
     return ramp
 
@@ -226,11 +235,48 @@ def _set_ramp(name, ramp):
         gdi32.DeleteDC(hdc)
 
 
-def apply_gamma(p):
+class MONITORINFOEXW(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD), ("szDevice", ctypes.c_wchar * 32)]
+
+
+user32.MonitorFromWindow.restype = ctypes.c_void_p
+user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+
+
+def foreground_display():
+    """Nome do monitor (ex.: DISPLAY1) onde está a janela em primeiro plano, ou None."""
+    try:
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return None
+        mon = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+        if not mon:
+            return None
+        mi = MONITORINFOEXW()
+        mi.cbSize = ctypes.sizeof(mi)
+        if not user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            return None
+        return mi.szDevice or None
+    except Exception:
+        return None
+
+
+def apply_gamma(p, only=None):
+    """Aplica o perfil a todos os monitores ou, com only, só a esse (os outros voltam ao original)."""
     ramp = build_ramp(p)
+    names = displays()
+    if only not in names:
+        only = None
+    linear = None
     ok = True
-    for name in displays():
-        ok &= _set_ramp(name, ramp)
+    for name in names:
+        if only is None or name == only:
+            ok &= _set_ramp(name, ramp)
+        else:
+            linear = linear or build_ramp(DEFAULT_PROFILE)
+            _set_ramp(name, _original_ramps.get(name, linear))
     return ok
 
 
@@ -667,8 +713,8 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
 def autostart_cmd():
-    if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" --minimized'
+    if is_frozen():
+        return f'"{app_exe()}" --minimized'
     pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     if not os.path.isfile(pyw):
         pyw = sys.executable
@@ -816,3 +862,52 @@ SCAN_SOURCES = t("scan_win")
 APP_FILE_LABEL = ".exe"
 APP_FILETYPES = [(t("executables"), "*.exe")]
 SATURATION_UNAVAILABLE = t("sat_no_gpu")
+
+
+user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+user32.GetAsyncKeyState.restype = ctypes.c_short
+user32.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
+user32.MapVirtualKeyW.restype = wintypes.UINT
+user32.GetKeyNameTextW.argtypes = [wintypes.LONG, wintypes.LPWSTR, ctypes.c_int]
+user32.GetKeyNameTextW.restype = ctypes.c_int
+_MOD_VK = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12}
+_EXTENDED = set(range(0x21, 0x29)) | {0x2D, 0x2E, 0x6F, 0x90, 0xA3, 0xA5}
+
+
+def _pressed(vk):
+    return bool(user32.GetAsyncKeyState(vk) & 0x8000)
+
+
+def key_down(spec):
+    """Lê o estado da tecla sem a intercetar: o jogo continua a recebê-la."""
+    vk = spec.get("vk") if isinstance(spec, dict) else None
+    if not vk or not _pressed(vk):
+        return False
+    return all(_pressed(_MOD_VK[m]) for m in spec.get("mods", []) if m in _MOD_VK)
+
+
+def key_label(vk):
+    """Nome da tecla tal como o Windows o mostra no teclado da pessoa."""
+    try:
+        scan = user32.MapVirtualKeyW(vk, 0)
+        if not scan:
+            return ""
+        buf = ctypes.create_unicode_buffer(40)
+        n = user32.GetKeyNameTextW((scan << 16) | ((vk in _EXTENDED) << 24), buf, 40)
+        return buf.value if n else ""
+    except Exception:
+        return ""
+
+
+kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+kernel32.SetProcessWorkingSetSize.argtypes = [wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t]
+
+
+def trim_memory():
+    """Devolve ao Windows a memória que a app já não está a usar (ex.: depois de fechar a janela)."""
+    import gc
+    gc.collect()
+    try:
+        kernel32.SetProcessWorkingSetSize(kernel32.GetCurrentProcess(), ctypes.c_size_t(-1), ctypes.c_size_t(-1))
+    except Exception:
+        pass

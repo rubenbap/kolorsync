@@ -155,16 +155,15 @@ def _displays():
     return list(ids[:n.value])
 
 
-def apply_gamma(p):
-    tables = []
-    inv_gamma = 1.0 / max(p["gamma"], 0.05)
-    for mult in (p["red"], p["green"], p["blue"]):
-        t = (ctypes.c_float * 256)()
-        for i in range(256):
-            v = (i / 255.0) ** inv_gamma
-            v = (v - 0.5) * p["contrast"] + 0.5 + p["brightness"]
-            t[i] = min(max(v * mult, 0.0), 1.0)
-        tables.append(t)
+def foreground_display():
+    return None  # no macOS aplica-se a todos os ecrãs
+
+
+def apply_gamma(p, only=None):
+    tables = [(ctypes.c_float * 256)() for _ in range(3)]
+    for i in range(256):
+        for ch, v in enumerate(transfer(p, i / 255.0)):
+            tables[ch][i] = v
     ok = True
     for d in _displays():
         ok &= _cg.CGSetDisplayTransferByTable(d, 256, *tables) == 0
@@ -407,3 +406,16 @@ def set_window_icon(root):
         root.iconphoto(True, root._kolor_icon)
     except Exception:
         pass
+
+
+def key_down(spec):
+    return False
+
+
+def key_label(vk):
+    return ""
+
+
+def trim_memory():
+    import gc
+    gc.collect()

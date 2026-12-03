@@ -1,42 +1,50 @@
 <p align="center">
-  <img src="assets/kolorsync_256.png" width="128" alt="Kolorsync">
+  <img src="assets/kolorsync_logo.png" width="112" alt="Kolorsync">
 </p>
 
 <h1 align="center">Kolorsync</h1>
 
+<p align="center"><b>Cada jogo, as suas cores.</b></p>
+
 <p align="center"><a href="README.md">English</a> · <b>Português</b></p>
 
 <p align="center">
-  Perfis de cor por jogo para Windows e macOS.<br>
+  Perfis de cor por jogo para Windows (o macOS fica na versão 1.4.2).<br>
   Afina a gama, o brilho, o contraste, as cores e a saturação <b>só dentro de cada jogo</b>.<br>
   Quando sais do jogo, o ecrã volta ao normal.
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" width="820" alt="Demonstração do Kolorsync">
+  <img src="assets/screen_adjust.webp" width="820" alt="Kolorsync: ajustes de um jogo">
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" width="820" alt="Painel do Kolorsync">
+  <img src="assets/screen_pro.webp" width="820" alt="Kolorsync: separador Avançado">
 </p>
 
-> As imagens são uma pré-visualização do design; os jogos e os ícones são genéricos.
+> Pré-visualização do design da versão 2.0; o jogo e o ícone são genéricos.
 > Na app aparecem os ícones verdadeiros, lidos do executável de cada jogo.
 
 ## Funcionalidades
 
-- **Perfis por jogo**: gama, brilho, contraste, vermelho, verde, azul e saturação.
+- **Perfis por jogo**: gama, brilho, contraste, vermelho, verde, azul e saturação, com pré-visualização ao vivo.
 - **Automático**: o perfil é aplicado quando o jogo fica em primeiro plano e removido quando sais (Alt+Tab incluído).
+- **Favoritos na barra de topo**: os perfis que mais usas como separadores; «Mais» abre a lista completa com procura. O logótipo leva-te de volta ao Ambiente de trabalho.
 - **Ambiente de trabalho**: um perfil próprio para quando não estás a jogar.
-- **Deteção de jogos instalados**: Steam, Epic, GOG e Riot (no macOS: Steam e pasta Aplicações).
-- **Ícones dos jogos**, lidos do próprio executável, sem internet.
+- **Estilos rápidos**: Padrão, Vívido, Visibilidade, Cinema, Noite e Competitivo.
+- **Os meus presets**: até 20 presets teus, aplicados a qualquer perfil, com exportação e importação por código curto (`KS2-XXXX-XXXX-XXXX`).
+- **Deteção de jogos instalados**: Steam, Epic, GOG e Riot (no macOS: Steam e pasta Aplicações), com os ícones lidos do executável, sem internet.
 - **Saturação** em placas NVIDIA (vibração digital) e AMD.
-- **Predefinições**: Vívido, Visibilidade, Cinema, Noite e Competitivo.
-- **Notificação discreta** quando um perfil é ativado.
-- **Hz do monitor**: vê e muda a taxa de atualização sem ir às definições do sistema, com confirmação automática (se o ecrã falhar, volta sozinho aos Hz anteriores em 15 s).
-- **Português e inglês**: segue automaticamente a língua do sistema.
-- **Atualizações na app**: avisa quando há versão nova e instala-a com um clique (na versão da Store, as atualizações chegam pela Store).
-- **Arranque com o sistema**, pausa rápida e instância única.
+- **Hz do monitor**: vê e muda a taxa de atualização na barra de topo, com confirmação automática (se o ecrã falhar, volta aos Hz anteriores em 15 s).
+- **Português e inglês**, atualizações na app (na versão da Store chegam pela Store), arranque com o sistema, pausa rápida e instância única.
+
+### Avançado
+
+Tudo grátis, sem compras nem contas.
+
+- **Curva de luminosidade**: levanta as sombras sem queimar as zonas claras, com formas prontas.
+- **Antes e depois** com uma captura do teu jogo (tecla de captura, manual ou automática se ativares).
+- **Ajuda para daltonismo**: três tipos (verde, vermelho ou azul fraco) e três graus. Realça as diferenças entre cores; não é uma correção médica.
 
 ## Transferir
 
@@ -45,7 +53,7 @@ Vai a **[Releases](../../releases)** e transfere:
 | Sistema | Ficheiro | Como abrir |
 |---|---|---|
 | Windows 10/11 | `Kolorsync.exe` | Duplo clique. Se o SmartScreen avisar: *Mais informações → Executar mesmo assim*. |
-| macOS 12+ | `Kolorsync-macOS.zip` | Descomprime, arrasta para Aplicações e, na primeira vez, *botão direito → Abrir*. |
+| macOS 12+ | `Kolorsync-macOS.zip` da [v1.4.2](../../releases/tag/v1.4.2) (a 2.0 é só para Windows) | Descomprime, arrasta para Aplicações e, na primeira vez, *botão direito → Abrir*. |
 
 O aviso aparece porque a app ainda não tem assinatura digital paga.
 
@@ -102,7 +110,7 @@ com o número que está no ficheiro `VERSION`. Para lançar uma versão nova, mu
 ## Estrutura
 
 ```
-Kolorsync.py          interface (CustomTkinter)
+Kolorsync.py          interface (PySide6 / Qt)
 kolorsync_common.py   definições, perfis, validação e traduções
 platform_win.py       Windows: gama (GDI), NVIDIA (NvAPI), AMD (ADL), deteção de jogos
 platform_mac.py       macOS: gama (CoreGraphics), app ativa (NSWorkspace), deteção de jogos

@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import sys
 
@@ -24,7 +25,8 @@ def logo(src, size, path, canvas=None):
 def main(dist_dir, stage_dir):
     with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
         version = f.read().strip()
-    parts = (version.split(".") + ["0", "0", "0"])[:3]
+    # "2.0.0-beta.1" -> "2.0.0.0": a Store só aceita quatro números.
+    parts = (re.findall(r"\d+", version.split("-")[0]) + ["0", "0", "0"])[:3]
     msix_version = ".".join(str(int(p)) for p in parts) + ".0"
 
     if os.path.exists(stage_dir):
