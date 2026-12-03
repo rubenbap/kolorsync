@@ -19,10 +19,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/screen_pro.webp" width="820" alt="Kolorsync: separador Avançado">
+  <img src="assets/screen_advanced.webp" width="820" alt="Kolorsync: separador Avançado">
 </p>
 
-> Pré-visualização do design da versão 2.0; o jogo e o ícone são genéricos.
+> Pré-visualização do design da versão 2.0 (em inglês); o jogo e o ícone são genéricos.
 > Na app aparecem os ícones verdadeiros, lidos do executável de cada jogo.
 
 ## Funcionalidades

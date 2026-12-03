@@ -19,10 +19,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/screen_pro.webp" width="820" alt="Kolorsync: Advanced tab">
+  <img src="assets/screen_advanced.webp" width="820" alt="Kolorsync: Advanced tab">
 </p>
 
-> Design preview of version 2.0 (shown in Portuguese); the game and its icon are generic.
+> Design preview of version 2.0; the game and its icon are generic.
 > The app shows the real icons, read from each game's executable.
 
 ## Features
